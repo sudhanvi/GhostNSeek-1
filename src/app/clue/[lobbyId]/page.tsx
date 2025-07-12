@@ -24,7 +24,7 @@ export default async function ClueCardPage({ params }: { params: { lobbyId: stri
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-4">
       <div className="absolute top-4 w-full flex justify-center">
-         <AdPlaceholder width={728} height={90} className="md:flex" />
+         <AdPlaceholder width={728} height={90} className="hidden md:flex" />
          <AdPlaceholder width={320} height={50} className="md:hidden" />
       </div>
 
@@ -33,7 +33,7 @@ export default async function ClueCardPage({ params }: { params: { lobbyId: stri
       <div className="mt-8 flex flex-col items-center gap-4">
         <div className="flex gap-4">
             <Button className="bg-gradient-to-r from-primary to-secondary text-white rounded-full shadow-lg">Share Clue Card</Button>
-            <Button variant="outline" className="border-primary text-primary bg-transparent rounded-full hover:bg-primary hover:text-white">Generate NFT Art</Button>
+            <LocalizedButtons context="nft" />
         </div>
         
         <div className="text-center mt-4">
@@ -48,7 +48,7 @@ export default async function ClueCardPage({ params }: { params: { lobbyId: stri
         </div>
 
         <div className="mt-8">
-            <AdPlaceholder width={300} height={250} className="md:flex" />
+            <AdPlaceholder width={300} height={250} />
         </div>
 
       </div>

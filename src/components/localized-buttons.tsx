@@ -6,7 +6,7 @@ import { Button } from './ui/button';
 import Link from 'next/link';
 
 interface LocalizedButtonsProps {
-    context: 'support' | 'extend';
+    context: 'support' | 'extend' | 'nft';
 }
 
 export function LocalizedButtons({ context }: LocalizedButtonsProps) {
@@ -14,24 +14,26 @@ export function LocalizedButtons({ context }: LocalizedButtonsProps) {
 
     useEffect(() => {
         // This effect runs only on the client-side
-        if (navigator.language.startsWith('en-IN')) {
+        if (typeof window !== 'undefined' && navigator.language.startsWith('en-IN')) {
             setIsIndia(true);
         }
     }, []);
 
-    const upiId = "your-gpay-id@okicici"; // Replace with your actual UPI ID
-    
+    const upiId = "sudhanvi.vellala-2@okhdfcbank"; 
+
+    const getUpiUrl = (amount: number, note: string) => `upi://pay?pa=${upiId}&pn=GhostNSeek&am=${amount}&cu=INR&tn=${encodeURIComponent(note)}`;
+
     if (context === 'support') {
-        const upiUrl = `upi://pay?pa=${upiId}&pn=Vellala%20Creations&am=30&cu=INR&tn=Support%20Ghost%20N%20Seek`;
+        const upiUrl = getUpiUrl(50, 'Support Ghost N Seek');
         return (
             <div className="flex gap-2 mt-2">
                 {isIndia ? (
                      <Link href={upiUrl} target="_blank" rel="noopener noreferrer">
-                        <Button className="bg-gradient-to-r from-blue-500 to-cyan-500 text-white rounded-full">Support (₹30)</Button>
+                        <Button className="bg-gradient-to-r from-blue-500 to-cyan-500 text-white rounded-full">Support (₹50)</Button>
                      </Link>
                 ) : (
-                    <Link href="https://paypal.me/VellalaCreations" target="_blank" rel="noopener noreferrer">
-                        <Button className="bg-gradient-to-r from-pink-500 to-rose-500 text-white rounded-full">Support ($0.99)</Button>
+                    <Link href="https://paypal.me/VellalaCreations/1.99" target="_blank" rel="noopener noreferrer">
+                        <Button className="bg-gradient-to-r from-pink-500 to-rose-500 text-white rounded-full">Support ($1.99)</Button>
                     </Link>
                 )}
             </div>
@@ -39,7 +41,7 @@ export function LocalizedButtons({ context }: LocalizedButtonsProps) {
     }
 
     if (context === 'extend') {
-        const upiUrl = `upi://pay?pa=${upiId}&pn=Vellala%20Creations&am=30&cu=INR&tn=Extend%20Chat`;
+        const upiUrl = getUpiUrl(30, 'Extend Chat');
         return (
             <>
                 <Button size="sm" className="bg-gradient-to-r from-primary to-purple-700 rounded-full text-xs" disabled>+3m</Button>
@@ -55,6 +57,24 @@ export function LocalizedButtons({ context }: LocalizedButtonsProps) {
             </>
         )
     }
+
+    if (context === 'nft') {
+         const upiUrl = getUpiUrl(250, 'Generate NFT Art');
+        return (
+             <>
+                {isIndia ? (
+                     <Link href={upiUrl} target="_blank" rel="noopener noreferrer">
+                        <Button variant="outline" className="border-primary text-primary bg-transparent rounded-full hover:bg-primary hover:text-white">Generate NFT Art (₹250)</Button>
+                     </Link>
+                ) : (
+                    <Link href="https://paypal.me/VellalaCreations/4.99" target="_blank" rel="noopener noreferrer">
+                         <Button variant="outline" className="border-primary text-primary bg-transparent rounded-full hover:bg-primary hover:text-white">Generate NFT Art ($4.99)</Button>
+                    </Link>
+                )}
+            </>
+        )
+    }
+
 
     return null;
 }

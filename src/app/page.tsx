@@ -6,9 +6,10 @@ import { findOrCreateLobby } from "@/actions/chat-actions";
 import { useApp } from "@/components/app-providers";
 import ChatModal from "@/components/chat/chat-modal";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { Loader2, ShieldCheck } from "lucide-react";
 import { AdPlaceholder } from "@/components/ad-placeholder";
 import { GhostIcon } from "@/components/icons";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function Home() {
   const { user } = useApp();
@@ -28,14 +29,8 @@ export default function Home() {
       const { lobbyId: newLobbyId } = await findOrCreateLobby(user.uid);
       setLobbyId(newLobbyId);
     } catch (err) {
-      // Instead of showing an error, we just log it and let the user keep waiting.
-      // The lobby finding process will continue in the background.
       console.error("Could not find or create a lobby, will keep trying:", err);
-    } finally {
-      // We don't set finding lobby to false here, so the "Seeking..." message persists
-      // until a lobby is actually joined and the modal appears.
-      // A timeout could be added here to eventually show an error if it takes too long.
-    }
+    } 
   };
 
   const handleEndChat = (id: string) => {
@@ -47,7 +42,8 @@ export default function Home() {
   return (
     <main className="flex flex-col items-center justify-center min-h-screen p-4 text-center">
       <div className="absolute top-4 w-full flex justify-center">
-         <AdPlaceholder width={728} height={90} />
+         <AdPlaceholder width={728} height={90} className="hidden md:flex"/>
+         <AdPlaceholder width={320} height={50} className="flex md:hidden"/>
       </div>
       <GhostIcon className="w-32 h-32 text-white" />
       <h1 className="mt-4 text-6xl md:text-8xl font-headline text-white drop-shadow-lg">
@@ -71,6 +67,18 @@ export default function Home() {
         )}
       </Button>
       {error && <p className="mt-4 text-red-400">{error}</p>}
+
+      <Card className="mt-12 bg-black/30 border-purple-500/30 max-w-2xl text-left">
+          <CardHeader>
+              <CardTitle className="font-headline text-2xl text-primary flex items-center gap-2"><ShieldCheck /> The Rules</CardTitle>
+          </CardHeader>
+          <CardContent className="text-white/80 space-y-2">
+              <p>1. <span className="font-bold">Stay Anonymous:</span> Do not share personal information like names, social media, or contact details.</p>
+              <p>2. <span className="font-bold">Be Respectful:</span> No profanity, hate speech, or harassment. Our AI moderation is active.</p>
+              <p>3. <span className="font-bold">Find the Clues:</span> Pay attention to the conversation. The Clue Card at the end is your key to reconnecting.</p>
+          </CardContent>
+      </Card>
+
 
       {lobbyId && user && (
         <ChatModal
