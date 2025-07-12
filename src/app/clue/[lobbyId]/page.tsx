@@ -36,7 +36,9 @@ export default async function ClueCardPage({ params }: { params: { lobbyId: stri
         
         <div className="text-center mt-4">
             <p className="text-sm text-white/70">Enjoying Ghost N Seek?</p>
-            <Button className="mt-2 bg-gradient-to-r from-pink-500 to-rose-500 text-white rounded-full">Support Development</Button>
+            <Link href="https://paypal.me/VellalaCreations" target="_blank" rel="noopener noreferrer">
+              <Button className="mt-2 bg-gradient-to-r from-pink-500 to-rose-500 text-white rounded-full">Support Development</Button>
+            </Link>
         </div>
 
         <div className="mt-4">
