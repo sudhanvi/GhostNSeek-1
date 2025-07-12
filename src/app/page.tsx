@@ -5,7 +5,6 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { findOrCreateLobby } from "@/actions/chat-actions";
 import { useApp } from "@/components/app-providers";
-import ChatModal from "@/components/chat/chat-modal";
 import { useRouter } from "next/navigation";
 import { Loader2, ShieldCheck } from "lucide-react";
 import { AdPlaceholder } from "@/components/ad-placeholder";
@@ -16,7 +15,6 @@ import { auth } from "@/lib/firebase";
 export default function Home() {
   const { user, loading: appLoading } = useApp();
   const router = useRouter();
-  const [lobbyId, setLobbyId] = useState<string | null>(null);
   const [isFindingLobby, setIsFindingLobby] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -29,19 +27,14 @@ export default function Home() {
     setError(null);
     try {
       const idToken = await auth.currentUser.getIdToken();
-      const { lobbyId: newLobbyId } = await findOrCreateLobby(idToken);
-      setLobbyId(newLobbyId);
+      const { lobbyId } = await findOrCreateLobby(idToken);
+      // Redirect to the new chat page
+      router.push(`/chat/${lobbyId}`);
     } catch (err) {
       console.error("Could not find or create a lobby, will keep trying:", err);
       // We no longer show the error to the user to create a "queue" feeling.
       // The button remains in a "seeking" state.
-    } 
-  };
-
-  const handleEndChat = (id: string) => {
-    setLobbyId(null);
-    setIsFindingLobby(false);
-    router.push(`/clue/${id}`);
+    }
   };
 
   return (
@@ -86,15 +79,6 @@ export default function Home() {
               <p>3. <span className="font-bold">Find the Clues:</span> Pay attention to the conversation. The Clue Card at the end is your key to reconnecting.</p>
           </CardContent>
       </Card>
-
-
-      {lobbyId && user && (
-        <ChatModal
-          lobbyId={lobbyId}
-          currentUserId={user.uid}
-          onEndChat={() => handleEndChat(lobbyId)}
-        />
-      )}
     </main>
   );
 }
