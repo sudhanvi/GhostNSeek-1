@@ -12,8 +12,26 @@ import { generateNftArt, GenerateNftArtInput, GenerateNftArtOutput } from "@/ai/
 import { moderateMessage } from "@/ai/flows/moderate-message";
 import { generateAudioMemory, GenerateAudioMemoryInput, GenerateAudioMemoryOutput } from "@/ai/flows/generate-audio-memory";
 import { auth } from "@/lib/firebase-admin";
+import { headers } from "next/headers";
 
-export async function findOrCreateLobby(userId: string): Promise<{ lobbyId: string }> {
+async function getUserIdFromToken(): Promise<string> {
+    const headersList = headers();
+    const idToken = headersList.get('Authorization')?.split('Bearer ')[1];
+    if (!idToken) {
+        throw new Error("Authentication token not found.");
+    }
+    try {
+        const decodedToken = await auth.verifyIdToken(idToken);
+        return decodedToken.uid;
+    } catch (error) {
+        console.error("Error verifying auth token:", error);
+        throw new Error("Invalid authentication token.");
+    }
+}
+
+
+export async function findOrCreateLobby(): Promise<{ lobbyId: string }> {
+  const userId = await getUserIdFromToken();
   const lobbiesRef = db.collection("lobbies");
 
   // A transaction-less approach that is more robust.
@@ -59,7 +77,8 @@ export async function findOrCreateLobby(userId: string): Promise<{ lobbyId: stri
 }
 
 
-export async function sendMessage(lobbyId: string, userId: string, text: string) {
+export async function sendMessage(lobbyId: string, text: string) {
+  const userId = await getUserIdFromToken();
   if (!text.trim()) return;
 
   const isSafe = await moderateMessage({ message: text });
@@ -101,7 +120,8 @@ export type ClueCardData = GenerateClueCardContentOutput['participant1Clues'] & 
     isForParticipant1: boolean;
 };
 
-export async function getClueCardData(lobbyId: string, currentUserId: string): Promise<ClueCardData | null> {
+export async function getClueCardData(lobbyId: string): Promise<ClueCardData | null> {
+    const currentUserId = await getUserIdFromToken();
     const lobbyRef = db.doc(`lobbies/${lobbyId}`);
     const lobbyDoc = await lobbyRef.get();
 

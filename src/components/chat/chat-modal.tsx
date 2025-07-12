@@ -25,6 +25,7 @@ export default function ChatModal({ lobbyId, currentUserId, onEndChat }: ChatMod
   const [message, setMessage] = useState("");
   const [isSending, setIsSending] = useState(false);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const isPartnerConnected = lobby?.status === 'active';
   const { toast } = useToast();
 
@@ -38,9 +39,9 @@ export default function ChatModal({ lobbyId, currentUserId, onEndChat }: ChatMod
 
   const handleSendMessage = async (e: FormEvent) => {
     e.preventDefault();
-    if (message.trim() && lobbyId && currentUserId && !isSending) {
+    if (message.trim() && lobbyId && !isSending) {
       setIsSending(true);
-      const result = await sendMessage(lobbyId, currentUserId, message);
+      const result = await sendMessage(lobbyId, message);
       if (result.success) {
         setMessage("");
       } else if (result.reason === 'blocked') {
@@ -51,6 +52,7 @@ export default function ChatModal({ lobbyId, currentUserId, onEndChat }: ChatMod
         })
       }
       setIsSending(false);
+      inputRef.current?.focus();
     }
   };
 
@@ -100,6 +102,7 @@ export default function ChatModal({ lobbyId, currentUserId, onEndChat }: ChatMod
         <DialogFooter className="flex-shrink-0 p-4 border-t border-white/20">
           <form onSubmit={handleSendMessage} className="w-full flex gap-2">
             <Input
+              ref={inputRef}
               type="text"
               placeholder={isPartnerConnected ? "Type your message..." : "Waiting for partner to connect..."}
               value={message}

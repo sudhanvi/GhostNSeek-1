@@ -11,33 +11,16 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { BrainCircuit, Gamepad2, Share2 } from "lucide-react";
 import { GhostIcon } from "@/components/icons";
 import { Suspense } from "react";
-import { auth } from "@/lib/firebase-admin";
-import { headers } from "next/headers";
 
 async function ClueCardDisplay({ lobbyId }: { lobbyId: string }) {
-    const headersList = headers();
-    const idToken = headersList.get('Authorization')?.split('Bearer ')[1];
-
-    if (!idToken) {
-        // This case should ideally not be hit if middleware is set up correctly,
-        // but as a fallback, we show an error.
-        return <div className="text-center p-8 text-destructive">Error: Not authenticated. Please refresh the page.</div>;
-    }
-
-    let decodedToken;
-    try {
-        decodedToken = await auth.verifyIdToken(idToken);
-    } catch (error) {
-        console.error("Auth error:", error);
-        return <div className="text-center p-8 text-destructive">Error: Invalid session. Please refresh the page.</div>;
-    }
-
-    const currentUserId = decodedToken.uid;
     let clueData: ClueCardData | null = null;
     try {
-        clueData = await getClueCardData(lobbyId, currentUserId);
+        clueData = await getClueCardData(lobbyId);
     } catch (error) {
-        console.error(error);
+        console.error("Error getting clue card data:", error);
+        if (error instanceof Error && error.message.includes("Authentication")) {
+             return <div className="text-center p-8 text-destructive">Error: Not authenticated. Please refresh the page.</div>;
+        }
         notFound();
     }
 

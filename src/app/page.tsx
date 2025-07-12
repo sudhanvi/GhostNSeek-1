@@ -13,7 +13,7 @@ import { GhostIcon } from "@/components/icons";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function Home() {
-  const { user } = useApp();
+  const { user, loading: appLoading } = useApp();
   const router = useRouter();
   const [lobbyId, setLobbyId] = useState<string | null>(null);
   const [isFindingLobby, setIsFindingLobby] = useState(false);
@@ -27,7 +27,7 @@ export default function Home() {
     setIsFindingLobby(true);
     setError(null);
     try {
-      const { lobbyId: newLobbyId } = await findOrCreateLobby(user.uid);
+      const { lobbyId: newLobbyId } = await findOrCreateLobby();
       setLobbyId(newLobbyId);
     } catch (err) {
       console.error("Could not find or create a lobby, will keep trying:", err);
@@ -44,33 +44,37 @@ export default function Home() {
 
   return (
     <main className="flex flex-col items-center justify-center min-h-screen p-4 text-center">
-      <div className="absolute top-4 w-full flex justify-center">
-         <AdPlaceholder width={728} height={90} className="hidden md:flex"/>
-         <AdPlaceholder width={320} height={50} className="flex md:hidden"/>
+      <div className="absolute top-4 w-full px-4 flex justify-center">
+         <AdPlaceholder width={728} height={90} className="hidden md:block"/>
+         <AdPlaceholder width={320} height={50} className="md:hidden"/>
       </div>
-      <GhostIcon className="w-32 h-32 text-white" />
-      <h1 className="mt-4 text-6xl md:text-8xl font-headline text-white drop-shadow-lg">
-        Ghost N Seek
-      </h1>
-      <p className="mt-2 text-lg text-white/80 max-w-md">
-        Connect with a random stranger. When the time is up, your conversation becomes a clue.
-      </p>
-      <Button
-        onClick={handleStartChat}
-        disabled={isFindingLobby}
-        className="mt-8 px-10 py-6 text-xl bg-gradient-to-r from-primary to-secondary text-white rounded-full shadow-lg hover:scale-105 transition-transform"
-      >
-        {isFindingLobby ? (
-          <>
-            <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-            Seeking a spirit...
-          </>
-        ) : (
-          "Start Chat"
-        )}
-      </Button>
+      
+      <div className="flex-grow flex flex-col items-center justify-center">
+        <GhostIcon className="w-32 h-32 text-white" />
+        <h1 className="mt-4 text-6xl md:text-8xl font-headline text-white drop-shadow-lg">
+          Ghost N Seek
+        </h1>
+        <p className="mt-2 text-lg text-white/80 max-w-md">
+          Connect with a random stranger. When the time is up, your conversation becomes a clue.
+        </p>
+        <Button
+          onClick={handleStartChat}
+          disabled={isFindingLobby || appLoading}
+          className="mt-8 px-10 py-6 text-xl bg-gradient-to-r from-primary to-secondary text-white rounded-full shadow-lg hover:scale-105 transition-transform"
+        >
+          {isFindingLobby ? (
+            <>
+              <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+              Seeking a spirit...
+            </>
+          ) : (
+            "Start Chat"
+          )}
+        </Button>
+      </div>
 
-      <Card className="mt-12 bg-black/30 border-purple-500/30 max-w-2xl text-left">
+
+      <Card className="mt-12 bg-black/30 border-purple-500/30 max-w-2xl text-left w-full">
           <CardHeader>
               <CardTitle className="font-headline text-2xl text-primary flex items-center gap-2"><ShieldCheck /> The Rules</CardTitle>
           </CardHeader>
