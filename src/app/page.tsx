@@ -30,6 +30,8 @@ export default function Home() {
       setLobbyId(newLobbyId);
     } catch (err) {
       console.error("Could not find or create a lobby, will keep trying:", err);
+      // We no longer show the error to the user to create a "queue" feeling.
+      // The button remains in a "seeking" state.
     } 
   };
 
@@ -66,7 +68,6 @@ export default function Home() {
           "Start Chat"
         )}
       </Button>
-      {error && <p className="mt-4 text-red-400">{error}</p>}
 
       <Card className="mt-12 bg-black/30 border-purple-500/30 max-w-2xl text-left">
           <CardHeader>

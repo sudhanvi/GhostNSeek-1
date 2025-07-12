@@ -1,3 +1,4 @@
+
 "use client";
 
 import { Badge } from "@/components/ui/badge";
@@ -16,40 +17,43 @@ export function ClueCard({ uniqueCode, tags, bulletPoints, generatedAt }: ClueCa
   const formattedDate = new Date(generatedAt).toLocaleString();
 
   return (
-    <div className="w-full max-w-lg aspect-square lg:aspect-[2/3] p-2">
+    <div className="w-full max-w-lg aspect-[1/1] lg:aspect-[2/3] p-2 drop-shadow-2xl">
       <Card 
         className="w-full h-full flex flex-col bg-cover bg-center text-white rounded-3xl shadow-2xl shadow-purple-900/50"
         style={{backgroundImage: 'url(https://placehold.co/1080x1620.png)', backgroundBlendMode: 'overlay'}}
         data-ai-hint="spooky gradient"
       >
-        <div className="w-full h-full flex flex-col bg-black/60 backdrop-blur-sm rounded-3xl p-6 md:p-10 relative">
+        <div className="w-full h-full flex flex-col bg-black/60 backdrop-blur-md rounded-3xl p-6 md:p-10 relative overflow-hidden">
+           <div className="absolute -top-1/4 -right-1/4 w-1/2 h-1/2 bg-primary/30 rounded-full blur-3xl animate-pulse"></div>
+           <div className="absolute -bottom-1/4 -left-1/4 w-1/2 h-1/2 bg-secondary/30 rounded-full blur-3xl animate-pulse animation-delay-400"></div>
+
           <CardHeader>
-            <div className="flex items-center gap-2 text-primary">
-                <GhostIcon className="w-8 h-8"/>
-                <span className="font-headline text-3xl">Clue Card</span>
+            <div className="flex items-center gap-3 text-primary">
+                <GhostIcon className="w-10 h-10"/>
+                <span className="font-headline text-4xl tracking-wider">Clue Card</span>
             </div>
-            <CardTitle className="font-code text-2xl text-secondary pt-2">{uniqueCode}</CardTitle>
+            <CardTitle className="font-code text-2xl text-secondary pt-2 tracking-widest">{uniqueCode}</CardTitle>
           </CardHeader>
 
-          <CardContent className="flex-grow space-y-6">
+          <CardContent className="flex-grow space-y-6 z-10">
             <div className="flex flex-wrap gap-2">
               {tags.map((tag, index) => (
-                <Badge key={index} className="bg-primary/80 border-primary text-white font-headline text-lg px-4 py-1">
+                <Badge key={index} className="bg-primary/80 border-primary text-white font-headline text-lg px-4 py-1 tracking-wide shadow-md">
                   {tag}
                 </Badge>
               ))}
             </div>
-            <ul className="space-y-3">
+            <ul className="space-y-3 font-body">
               {bulletPoints.map((point, index) => (
                 <li key={index} className="flex items-start gap-3">
                   <Check className="w-5 h-5 mt-1 text-secondary flex-shrink-0" />
-                  <span className="font-body text-base">{point}</span>
+                  <span className="text-base">{point}</span>
                 </li>
               ))}
             </ul>
           </CardContent>
 
-          <CardFooter className="text-xs text-white/50 justify-self-end">
+          <CardFooter className="text-xs text-white/50 justify-self-end z-10">
             Generated At: {formattedDate}
           </CardFooter>
           <div className="absolute inset-0 rounded-3xl border border-white/10 pointer-events-none vignette"></div>
@@ -57,6 +61,9 @@ export function ClueCard({ uniqueCode, tags, bulletPoints, generatedAt }: ClueCa
         <style jsx>{`
             .vignette {
                 box-shadow: inset 0 0 80px 40px rgba(0,0,0,0.7);
+            }
+            .animation-delay-400 {
+                animation-delay: 400ms;
             }
         `}</style>
       </Card>
