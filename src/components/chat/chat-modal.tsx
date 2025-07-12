@@ -48,8 +48,10 @@ export default function ChatModal({ lobbyId, currentUserId, onEndChat }: ChatMod
 
   const handleSendMessage = async (e: FormEvent) => {
     e.preventDefault();
-    if (message.trim() && lobbyId && !isSending && auth.currentUser) {
-      setIsSending(true);
+    if (!message.trim() || !lobbyId || isSending || !auth.currentUser) return;
+    
+    setIsSending(true);
+    try {
       const idToken = await auth.currentUser.getIdToken();
       const result = await sendMessage(idToken, lobbyId, message);
       if (result.success) {
@@ -59,10 +61,18 @@ export default function ChatModal({ lobbyId, currentUserId, onEndChat }: ChatMod
           variant: "destructive",
           title: "Message blocked",
           description: "Your message was blocked by our content filter. Please avoid personal details and profanity.",
-        })
+        });
       }
-      setIsSending(false);
-      inputRef.current?.focus();
+    } catch (error) {
+        console.error("Failed to send message", error);
+        toast({
+            variant: "destructive",
+            title: "Error",
+            description: "Could not send message.",
+        });
+    } finally {
+        setIsSending(false);
+        inputRef.current?.focus();
     }
   };
 
