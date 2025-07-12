@@ -163,15 +163,16 @@ export default function CraftClueCardPage() {
                                     Generate NFT Art
                                 </Button>
                                 {!clueData && <p className="text-xs text-muted-foreground mt-1">You must generate clue cards first.</p>}
-                               </>
+                                </>
                            ) : (
                                 <>
                                 <CardDescription>Your art is generated! Pay to view and unlock it forever.</CardDescription>
-                                <PaymentButton 
-                                    context="nft" 
-                                    className="w-full" 
-                                    onPaymentInitiated={() => router.push(`/nft/${lobbyId}`)}
-                                />
+                                <Link href={`/nft/${lobbyId}`} passHref>
+                                    <PaymentButton
+                                        context="nft" 
+                                        className="w-full"
+                                    />
+                                </Link>
                                 </>
                            )}
                         </CardContent>

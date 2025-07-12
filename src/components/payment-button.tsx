@@ -9,6 +9,7 @@ import { ChevronDown, CreditCard, ShoppingCart, Heart } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { VariantProps } from 'class-variance-authority';
 import { UpiQrCodeDialog } from './upi-qrcode-dialog';
+import React from 'react';
 
 type Currency = 'USD' | 'EUR' | 'INR' | 'GBP' | 'AUD';
 
@@ -67,12 +68,13 @@ const contextConfig = {
     },
 };
 
-interface PaymentButtonProps extends VariantProps<typeof buttonVariants> {
+interface PaymentButtonProps extends React.ComponentPropsWithoutRef<'div'>, VariantProps<typeof buttonVariants> {
     context: 'support' | 'extend' | 'nft';
     onPaymentInitiated?: () => void;
 }
 
-export function PaymentButton({ context, size, className, onPaymentInitiated }: PaymentButtonProps) {
+export const PaymentButton = React.forwardRef<HTMLDivElement, PaymentButtonProps>(
+    ({ context, size, className, onPaymentInitiated, ...props }, ref) => {
     const [selectedCurrency, setSelectedCurrency] = useState<Currency>('USD');
     const [isQrVisible, setIsQrVisible] = useState(false);
     const config = contextConfig[context];
@@ -86,7 +88,6 @@ export function PaymentButton({ context, size, className, onPaymentInitiated }: 
         } else {
             window.open(paymentInfo.url, '_blank', 'noopener,noreferrer');
         }
-        // Optimistically trigger the callback
         if (onPaymentInitiated) {
             onPaymentInitiated();
         }
@@ -94,7 +95,7 @@ export function PaymentButton({ context, size, className, onPaymentInitiated }: 
 
     return (
         <>
-            <div className={cn("flex w-full", className)}>
+            <div className={cn("flex w-full", className)} ref={ref} {...props}>
                 <Button size={size} className={cn(config.className, "rounded-r-none border-r-0 w-full")} onClick={handlePayment}>
                     <Icon className="mr-2" />
                     {config.text} ({paymentInfo.label})
@@ -119,7 +120,6 @@ export function PaymentButton({ context, size, className, onPaymentInitiated }: 
                     isOpen={isQrVisible}
                     setIsOpen={(isOpen) => {
                         setIsQrVisible(isOpen);
-                        // If dialog is being closed, trigger the callback
                         if (!isOpen && onPaymentInitiated) {
                             onPaymentInitiated();
                         }
@@ -132,4 +132,5 @@ export function PaymentButton({ context, size, className, onPaymentInitiated }: 
             )}
         </>
     );
-}
+});
+PaymentButton.displayName = 'PaymentButton';
