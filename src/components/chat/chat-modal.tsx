@@ -1,0 +1,111 @@
+"use client";
+
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { useLobby, Message } from "@/hooks/use-lobby";
+import { sendMessage, endChat as endChatAction } from "@/actions/chat-actions";
+import { Loader2, Send, Timer, X } from "lucide-react";
+import CountdownTimer from "./countdown-timer";
+import { GhostIcon } from "../icons";
+
+interface ChatModalProps {
+  lobbyId: string;
+  currentUserId: string;
+  onEndChat: () => void;
+}
+
+export default function ChatModal({ lobbyId, currentUserId, onEndChat }: ChatModalProps) {
+  const { lobby, messages, loading } = useLobby(lobbyId);
+  const [message, setMessage] = useState("");
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const isPartnerConnected = lobby?.status === 'active';
+
+  useEffect(() => {
+    if (scrollAreaRef.current) {
+      scrollAreaRef.current.scrollTop = scrollAreaRef.current.scrollHeight;
+    }
+  }, [messages]);
+
+  const handleSendMessage = async (e: FormEvent) => {
+    e.preventDefault();
+    if (message.trim() && lobbyId && currentUserId) {
+      await sendMessage(lobbyId, currentUserId, message);
+      setMessage("");
+    }
+  };
+
+  const handleEndChat = async () => {
+    await endChatAction(lobbyId);
+    onEndChat();
+  };
+
+  return (
+    <Dialog open={true} onOpenChange={(isOpen) => { if(!isOpen) handleEndChat() }}>
+      <DialogContent className="max-w-2xl w-full h-[80vh] flex flex-col bg-black/70 backdrop-blur-sm border-purple-500/50 text-white rounded-xl shadow-2xl shadow-purple-900/50">
+        <DialogHeader className="flex-shrink-0">
+          <DialogTitle className="text-2xl font-headline text-center">
+            {isPartnerConnected ? "Partner Connected!" : "Waiting for partner..."}
+          </DialogTitle>
+          <div className="flex items-center justify-between p-2 border-b border-white/20">
+            {lobby?.endsAt && isPartnerConnected ? (
+              <CountdownTimer expiryTimestamp={lobby.endsAt} onExpire={handleEndChat} />
+            ) : (
+                <div className="flex items-center gap-2 font-code text-primary"><Timer className="w-4 h-4" /> 05:00</div>
+            )}
+            <div className="flex items-center gap-2">
+                <Button size="sm" className="bg-gradient-to-r from-primary to-purple-700 rounded-full text-xs" disabled>+3m</Button>
+                <Button size="sm" className="bg-gradient-to-r from-secondary to-pink-700 rounded-full text-xs" disabled>Extend ($0.99)</Button>
+                <Button size="sm" variant="destructive" className="rounded-full text-xs" onClick={handleEndChat}><X className="w-4 h-4 mr-1" /> End Chat</Button>
+            </div>
+          </div>
+        </DialogHeader>
+        <ScrollArea className="flex-grow p-4" ref={scrollAreaRef}>
+          {loading && <div className="flex justify-center items-center h-full"><Loader2 className="w-8 h-8 animate-spin" /></div>}
+          {!isPartnerConnected && !loading && (
+              <div className="flex flex-col items-center justify-center h-full text-center">
+                  <GhostIcon className="w-16 h-16 animate-pulse" />
+                  <p className="mt-4 font-headline text-2xl">Seeking another spirit...</p>
+                  <p className="text-white/70">Please wait a moment.</p>
+              </div>
+          )}
+          {isPartnerConnected && messages.length === 0 && (
+             <div className="text-center text-white/70 py-4">Partner connected! Say hi 👻</div>
+          )}
+          <div className="flex flex-col gap-3">
+            {messages.map((msg) => (
+              <ChatMessage key={msg.id} message={msg} isCurrentUser={msg.senderId === currentUserId} />
+            ))}
+          </div>
+        </ScrollArea>
+        <DialogFooter className="flex-shrink-0 p-4 border-t border-white/20">
+          <form onSubmit={handleSendMessage} className="w-full flex gap-2">
+            <Input
+              type="text"
+              placeholder={isPartnerConnected ? "Type your message..." : "Waiting for partner to connect..."}
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              disabled={!isPartnerConnected}
+              className="bg-white/10 border-white/30 rounded-full focus:ring-secondary"
+            />
+            <Button type="submit" disabled={!isPartnerConnected || !message.trim()} className="rounded-full bg-secondary hover:bg-secondary/80">
+              <Send className="w-4 h-4" />
+            </Button>
+          </form>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ChatMessage({ message, isCurrentUser }: { message: Message, isCurrentUser: boolean }) {
+  return (
+    <div className={`flex items-end gap-2 animate-in fade-in slide-in-from-bottom-4 duration-500 ${isCurrentUser ? "justify-end" : "justify-start"}`}>
+      <div className={`max-w-xs md:max-w-md p-3 rounded-2xl ${isCurrentUser ? "bg-primary rounded-br-none" : "bg-gray-700 rounded-bl-none"}`}>
+        <p className="text-sm">{message.text}</p>
+      </div>
+    </div>
+  );
+}
