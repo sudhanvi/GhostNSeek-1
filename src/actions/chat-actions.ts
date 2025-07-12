@@ -12,53 +12,48 @@ import { generateClueCardContent, GenerateClueCardContentInput, GenerateClueCard
 export async function findOrCreateLobby(userId: string): Promise<{ lobbyId: string }> {
   const lobbiesRef = db.collection("lobbies");
 
-  for (let i = 0; i < 3; i++) { // Add retry logic for robustness
-      try {
-          const q = lobbiesRef
-              .where("status", "==", "waiting")
-              .where("participantCount", "==", 1)
-              .where("participantIds", "!=", [userId]) // Prevent joining own lobby
-              .limit(1);
-          
-          const waitingLobbiesSnapshot = await q.get();
+  // A transaction-less approach that is more robust.
+  // 1. Find a waiting lobby
+  const waitingQuery = lobbiesRef
+      .where("status", "==", "waiting")
+      .where("participantCount", "==", 1)
+      .limit(1);
 
-          if (!waitingLobbiesSnapshot.empty) {
-              const lobbyDoc = waitingLobbiesSnapshot.docs[0];
-              // Try to join the lobby
-              await lobbyDoc.ref.update({
-                  participantIds: FieldValue.arrayUnion(userId),
-                  participantCount: FieldValue.increment(1),
-                  status: "active",
-                  endsAt: Timestamp.fromMillis(Date.now() + 5 * 60 * 1000), // 5 minutes from now
-              });
-              revalidatePath("/");
-              return { lobbyId: lobbyDoc.id };
-          } else {
-              // No suitable lobby found, create a new one
-              const newLobbyRef = lobbiesRef.doc();
-              await newLobbyRef.set({
-                  participantIds: [userId],
-                  participantCount: 1,
-                  status: "waiting",
-                  createdAt: Timestamp.now(),
-                  endsAt: null,
-              });
-              revalidatePath("/");
-              return { lobbyId: newLobbyRef.id };
-          }
+  const waitingLobbiesSnapshot = await waitingQuery.get();
+  
+  const waitingLobby = waitingLobbiesSnapshot.docs.find(doc => doc.data().participantIds[0] !== userId);
+
+  // 2. If a suitable lobby is found, try to join it
+  if (waitingLobby) {
+      try {
+          await waitingLobby.ref.update({
+              participantIds: FieldValue.arrayUnion(userId),
+              participantCount: FieldValue.increment(1),
+              status: "active",
+              endsAt: Timestamp.fromMillis(Date.now() + 5 * 60 * 1000), // 5 minutes from now
+          });
+          revalidatePath("/");
+          return { lobbyId: waitingLobby.id };
       } catch (error) {
-          // If a race condition occurs (e.g., trying to update a lobby that was just deleted or joined),
-          // the loop will retry.
-          console.warn(`Attempt ${i + 1} failed, retrying...`, error);
-          if (i === 2) {
-             console.error("Failed to find or create lobby after multiple attempts.", error);
-             throw new Error("Failed to find or create lobby.");
-          }
+          // This could fail if another user joined in the meantime.
+          // In this case, we'll fall through and create a new lobby.
+          console.warn("Could not join lobby, creating a new one.", error);
       }
   }
-  // This should not be reached
-  throw new Error("Failed to find or create lobby.");
+
+  // 3. Otherwise, create a new lobby
+  const newLobbyRef = lobbiesRef.doc();
+  await newLobbyRef.set({
+      participantIds: [userId],
+      participantCount: 1,
+      status: "waiting",
+      createdAt: Timestamp.now(),
+      endsAt: null,
+  });
+  revalidatePath("/");
+  return { lobbyId: newLobbyRef.id };
 }
+
 
 export async function sendMessage(lobbyId: string, userId: string, text: string) {
   if (!text.trim()) return;
