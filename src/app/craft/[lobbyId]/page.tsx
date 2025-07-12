@@ -78,11 +78,7 @@ export default function CraftClueCardPage() {
         setError(null);
         try {
             const idToken = await auth.currentUser.getIdToken();
-            const bucketName = process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET;
-            if (!bucketName) {
-                throw new Error("Storage bucket not configured.");
-            }
-            const result = await getAndGenerateNftArt(idToken, lobbyId, bucketName);
+            const result = await getAndGenerateNftArt(idToken, lobbyId);
             setNftImageUrl(result.imageUrl);
             toast({ title: "Art Generated!", description: "Your unique Digital Echo is ready. You can now view it." });
         } catch (err) {
@@ -230,5 +226,3 @@ export default function CraftClueCardPage() {
         </div>
     );
 }
-
-    

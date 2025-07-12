@@ -19,7 +19,7 @@ interface PaymentInfo {
     description?: string;
 }
 
-const upiId = "sudhanvi.vellala-2@okhdfcbank";
+const upiId = "ghostnseek@ybl";
 const paypalBaseUrl = "https://paypal.me/VellalaCreations";
 
 const paymentOptions: Record<string, Record<Currency, PaymentInfo>> = {
@@ -83,13 +83,13 @@ export const PaymentButton = React.forwardRef<HTMLDivElement, PaymentButtonProps
     const Icon = config.icon;
 
     const handlePayment = () => {
+        if (onPaymentInitiated) {
+            onPaymentInitiated();
+        }
         if (selectedCurrency === 'INR') {
             setIsQrVisible(true);
         } else {
             window.open(paymentInfo.url, '_blank', 'noopener,noreferrer');
-        }
-        if (onPaymentInitiated) {
-            onPaymentInitiated();
         }
     };
 
@@ -118,12 +118,7 @@ export const PaymentButton = React.forwardRef<HTMLDivElement, PaymentButtonProps
             {selectedCurrency === 'INR' && (
                  <UpiQrCodeDialog 
                     isOpen={isQrVisible}
-                    setIsOpen={(isOpen) => {
-                        setIsQrVisible(isOpen);
-                        if (!isOpen && onPaymentInitiated) {
-                            onPaymentInitiated();
-                        }
-                    }}
+                    setIsOpen={setIsQrVisible}
                     upiString={paymentInfo.url}
                     amount={paymentInfo.amount}
                     description={paymentInfo.description}
