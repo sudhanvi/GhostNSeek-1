@@ -23,6 +23,7 @@ interface ChatModalProps {
 export default function ChatModal({ lobbyId, currentUserId, onEndChat }: ChatModalProps) {
   const { lobby, messages, loading } = useLobby(lobbyId);
   const [message, setMessage] = useState("");
+  const [isSending, setIsSending] = useState(false);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const isPartnerConnected = lobby?.status === 'active';
   const { toast } = useToast();
@@ -37,7 +38,8 @@ export default function ChatModal({ lobbyId, currentUserId, onEndChat }: ChatMod
 
   const handleSendMessage = async (e: FormEvent) => {
     e.preventDefault();
-    if (message.trim() && lobbyId && currentUserId) {
+    if (message.trim() && lobbyId && currentUserId && !isSending) {
+      setIsSending(true);
       const result = await sendMessage(lobbyId, currentUserId, message);
       if (result.success) {
         setMessage("");
@@ -45,9 +47,10 @@ export default function ChatModal({ lobbyId, currentUserId, onEndChat }: ChatMod
         toast({
           variant: "destructive",
           title: "Message blocked",
-          description: "Your message was blocked by our content filter.",
+          description: "Your message was blocked by our content filter. Please avoid personal details and profanity.",
         })
       }
+      setIsSending(false);
     }
   };
 
@@ -101,11 +104,11 @@ export default function ChatModal({ lobbyId, currentUserId, onEndChat }: ChatMod
               placeholder={isPartnerConnected ? "Type your message..." : "Waiting for partner to connect..."}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              disabled={!isPartnerConnected}
+              disabled={!isPartnerConnected || isSending}
               className="bg-white/10 border-white/30 rounded-full focus:ring-secondary"
             />
-            <Button type="submit" disabled={!isPartnerConnected || !message.trim()} className="rounded-full bg-secondary hover:bg-secondary/80">
-              <Send className="w-4 h-4" />
+            <Button type="submit" disabled={!isPartnerConnected || !message.trim() || isSending} className="rounded-full bg-secondary hover:bg-secondary/80">
+              {isSending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
             </Button>
           </form>
         </DialogFooter>
