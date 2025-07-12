@@ -144,10 +144,23 @@ export async function getClueCardData(lobbyId: string): Promise<GenerateClueCard
 
 export async function extendChat(lobbyId: string) {
     const lobbyRef = db.doc(`lobbies/${lobbyId}`);
+    const lobbyDoc = await lobbyRef.get();
+    if (!lobbyDoc.exists) {
+        throw new Error("Lobby not found");
+    }
+    const lobby = lobbyDoc.data();
+    const currentEndsAt = lobby?.endsAt.toDate();
+    if (!currentEndsAt) {
+      // Chat hasn't started, can't extend
+      return { success: false, message: "Chat must be active to extend." };
+    }
+    const newEndsAt = new Date(currentEndsAt.getTime() + 3 * 60 * 1000); // Add 3 minutes
+
     try {
         await lobbyRef.update({
-            endsAt: FieldValue.serverTimestamp(), // Placeholder for now
+            endsAt: Timestamp.fromDate(newEndsAt),
         });
+        revalidatePath(`/`);
         return { success: true };
     } catch (error) {
         console.error("Failed to extend chat:", error);
