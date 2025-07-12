@@ -86,7 +86,11 @@ export async function getClueCardData(lobbyId: string): Promise<GenerateClueCard
 
     const lobbyData = lobbyDoc.data()!;
     if (lobbyData.clueData) {
-        return { ...lobbyData.clueData, generatedAt: (lobbyData.clueData.generatedAt.toDate()).toISOString() };
+        const clueData = lobbyData.clueData;
+        const generatedAt = clueData.generatedAt instanceof Timestamp
+            ? clueData.generatedAt.toDate().toISOString()
+            : new Date(clueData.generatedAt._seconds * 1000).toISOString();
+        return { ...clueData, generatedAt };
     }
     
     const messagesRef = db.collection(`lobbies/${lobbyId}/messages`);
@@ -124,5 +128,9 @@ export async function getClueCardData(lobbyId: string): Promise<GenerateClueCard
 
     await lobbyRef.update({ clueData: finalClueData });
 
-    return { ...finalClueData, generatedAt: (finalClueData.generatedAt.toDate()).toISOString() };
+    const generatedAt = finalClueData.generatedAt instanceof Timestamp
+        ? finalClueData.generatedAt.toDate().toISOString()
+        : new Date(finalClueData.generatedAt._seconds * 1000).toISOString();
+
+    return { ...finalClueData, generatedAt };
 }
