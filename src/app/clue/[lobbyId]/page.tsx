@@ -11,8 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { BrainCircuit, Gamepad2, Share2 } from "lucide-react";
 import { GhostIcon } from "@/components/icons";
 import { Suspense } from "react";
-import { auth } from "firebase-admin";
-import { getApp } from "firebase-admin/app";
+import { auth } from "@/lib/firebase-admin";
 import { headers } from "next/headers";
 
 async function ClueCardDisplay({ lobbyId }: { lobbyId: string }) {
@@ -22,15 +21,15 @@ async function ClueCardDisplay({ lobbyId }: { lobbyId: string }) {
     if (!idToken) {
         // This case should ideally not be hit if middleware is set up correctly,
         // but as a fallback, we show an error.
-        return <div className="text-center p-8 text-destructive">Error: Not authenticated.</div>;
+        return <div className="text-center p-8 text-destructive">Error: Not authenticated. Please refresh the page.</div>;
     }
 
     let decodedToken;
     try {
-        decodedToken = await auth(getApp()).verifyIdToken(idToken);
+        decodedToken = await auth.verifyIdToken(idToken);
     } catch (error) {
         console.error("Auth error:", error);
-        return <div className="text-center p-8 text-destructive">Error: Invalid session.</div>;
+        return <div className="text-center p-8 text-destructive">Error: Invalid session. Please refresh the page.</div>;
     }
 
     const currentUserId = decodedToken.uid;
@@ -127,4 +126,3 @@ export default async function ClueCardPage({ params }: { params: { lobbyId: stri
         </div>
     );
 }
-
