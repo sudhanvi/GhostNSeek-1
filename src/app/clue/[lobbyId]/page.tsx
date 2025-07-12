@@ -26,8 +26,8 @@ async function ClueCardDisplay({ lobbyId }: { lobbyId: string }) {
         clueData = await getClueCardData(idToken, lobbyId);
     } catch (error) {
         console.error("Error getting clue card data:", error);
-        if (error instanceof Error && error.message.includes("Authentication")) {
-             return <div className="text-center p-8 text-destructive">Error: Not authenticated. Please refresh the page.</div>;
+        if (error instanceof Error && (error.message.includes("Authentication") || error.message.includes("not found"))) {
+             return <div className="text-center p-8 text-destructive">Error: Not authenticated or invalid lobby. Please start a new chat.</div>;
         }
         notFound();
     }
