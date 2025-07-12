@@ -18,8 +18,8 @@ const GenerateClueCardContentInputSchema = z.object({
 
 const ClueSetSchema = z.object({
     uniqueCode: z.string().describe('A unique code for the clue card, e.g., #GH-12345. It must be different for each participant.'),
-    tags: z.array(z.string()).describe('3-5 relevant tags summarizing the other user\'s personality or key topics they discussed.'),
-    bulletPoints: z.array(z.string()).describe('3-5 concise bullet points about the other user\'s interests, memorable quotes, or unique details they shared. These are clues to find them.'),
+    tags: z.array(z.string()).describe('3-5 relevant one-word tags summarizing the other user\'s personality or key topics they discussed.'),
+    bulletPoints: z.array(z.string()).describe('3-5 concise, intriguing, and natural-sounding bullet points about the other user. These are clues to find them. Do NOT prefix with "They" or mention "User 1" or "User 2". Frame them as standalone observations.'),
 });
 
 export type GenerateClueCardContentOutput = z.infer<typeof GenerateClueCardContentOutputSchema>;
@@ -44,10 +44,12 @@ Your task is to analyze a chat transcript between "User 1" and "User 2". Based o
 
 For each set of clues, you MUST:
 1.  Generate a completely unique code starting with #GH- followed by 5 random digits. The codes for each user must be different.
-2.  Extract 3-5 tags about the OTHER person. Focus on personality, strong interests, or the vibe they gave off.
-3.  Write 3-5 bullet points that are specific, memorable clues about the OTHER person. Use entity recognition to pull out their specific hobbies, favorites (books, movies, music), or unique opinions they shared. The goal is to create clues that are like inside jokes or memorable facts that only the other person would recognize.
+2.  Extract 3-5 single-word tags about the OTHER person. Focus on personality, strong interests, or the vibe they gave off.
+3.  Write 3-5 bullet points that are specific, memorable clues about the OTHER person.
+    - These should sound like natural observations, not robotic facts. For example, instead of "They are from Sweden," write "Hails from the land of Vikings and IKEA." Instead of "They play guitar," write "Strums a six-string in their free time."
+    - CRITICAL: Do NOT start bullets with "They are," "They like," etc. Be creative. Do not mention "User 1" or "User 2" in the output. The clues are from an omniscient game master.
 
-**Example:** If User 2 mentioned they love "dystopian sci-fi novels" and "learning to bake sourdough," those are perfect clues for User 1's card.
+**Example:** If User 2 mentioned they love "dystopian sci-fi novels" and "learning to bake sourdough," good clues for User 1's card might be "Gets lost in futuristic, gloomy worlds" and "Mastering the art of levain and crust."
 
 Do NOT mix information. User 1's card is a profile of User 2, and User 2's card is a profile of User 1.
 

@@ -253,7 +253,8 @@ export async function getAndGenerateNftArt(idToken: string, lobbyId: string): Pr
         throw new Error("Clue card data must be generated before creating NFT art.");
     }
     
-    const cluesForArt = lobbyData.clueData.participant1Clues;
+    const isParticipant1 = lobbyData.participantIds[0] === userId;
+    const cluesForArt = isParticipant1 ? lobbyData.clueData.participant1Clues : lobbyData.clueData.participant2Clues;
 
     const aiInput: GenerateNftArtInput = {
         tags: cluesForArt.tags,

@@ -34,7 +34,7 @@ export const ClueCard = React.forwardRef<HTMLDivElement, ClueCardProps>(
       <div ref={ref} className={`w-full max-w-lg drop-shadow-2xl ${isForHall ? 'p-0' : 'p-2'} ${cardAspectRatio}`}>
         <Card 
           className="w-full h-full flex flex-col bg-cover bg-center text-white rounded-3xl shadow-2xl shadow-purple-900/50"
-          style={{backgroundImage: 'url(https://placehold.co/1080x1620.png)', backgroundBlendMode: 'overlay'}}
+          style={{backgroundImage: 'url(/assets/ghost-pattern.png)', backgroundBlendMode: 'overlay', backgroundColor: 'rgba(26, 0, 46, 0.7)'}}
           data-ai-hint="spooky gradient"
         >
           <div className={`w-full h-full flex flex-col bg-black/60 backdrop-blur-md ${isForHall ? 'rounded-t-lg' : 'rounded-3xl'} p-4 md:p-6 relative overflow-hidden`}>

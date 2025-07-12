@@ -81,6 +81,7 @@ export default function CraftClueCardPage() {
             const result = await getAndGenerateNftArt(idToken, lobbyId);
             setNftImageUrl(result.imageUrl);
             toast({ title: "Art Generated!", description: "Your unique Digital Echo is ready. You can now view it." });
+            router.push(`/nft/${lobbyId}`);
         } catch (err) {
              console.error(err);
             const errorMessage = err instanceof Error ? err.message : "An unknown error occurred.";
@@ -146,7 +147,7 @@ export default function CraftClueCardPage() {
                                 {clueData ? 'Generated!' : 'Generate Clue Cards'}
                             </Button>
                             {error && <p className="text-destructive text-sm mt-2">{error}</p>}
-                            {clueData && <p className="text-green-400 text-sm mt-2">Success! Your cards are ready below.</p>}
+                            {clueData && !isLoadingClues && <p className="text-green-400 text-sm mt-2">Success! Your cards are ready below.</p>}
                         </CardContent>
                     </Card>
 
@@ -158,25 +159,21 @@ export default function CraftClueCardPage() {
                            {!nftImageUrl ? (
                                 <>
                                 <CardDescription>Generate a unique, AI-powered piece of art based on your conversation—this is your claim ticket in the Hall of Echoes.</CardDescription>
-                                <Button onClick={handleGenerateNft} disabled={isGeneratingNft || !clueData} className="w-full">
-                                    {isGeneratingNft && <Loader2 className="animate-spin mr-2" />}
-                                    Generate Your Echo
-                                </Button>
+                                <PaymentButton
+                                    context="nft"
+                                    className="w-full"
+                                    onPaymentSuccess={handleGenerateNft}
+                                    disabled={isGeneratingNft || !clueData}
+                                />
+                                {isGeneratingNft && <div className="flex items-center justify-center text-sm text-muted-foreground"><Loader2 className="animate-spin mr-2" /> Generating...</div>}
                                 {!clueData && <p className="text-xs text-muted-foreground mt-1">You must generate clue cards first.</p>}
                                 </>
                            ) : (
                                 <>
-                                <CardDescription>Your art is generated! Pay a small fee to view it and use it to claim your connection in the Hall.</CardDescription>
-                                <div className="flex flex-col gap-2">
-                                <PaymentButton
-                                    context="nft" 
-                                    className="w-full"
-                                    onPaymentInitiated={() => router.push(`/nft/${lobbyId}`)}
-                                />
+                                <CardDescription>Your art has been generated! View it in its full glory.</CardDescription>
                                  <Link href={`/nft/${lobbyId}`} className="w-full">
-                                    <Button variant="outline" className="w-full">View Generated Art</Button>
+                                    <Button variant="outline" className="w-full">View Your Digital Echo</Button>
                                  </Link>
-                                 </div>
                                 </>
                            )}
                         </CardContent>

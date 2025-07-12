@@ -2,7 +2,7 @@
 "use client";
 
 import { useState } from 'react';
-import { Button } from './ui/button';
+import { Button, buttonVariants } from './ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu';
 import { ChevronDown, CreditCard, ShoppingCart, Heart } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -40,7 +40,7 @@ const paymentOptions: Record<string, Record<Currency, PaymentInfo>> = {
     nft: {
         USD: { label: '$0.89', url: `${paypalBaseUrl}/0.89USD` },
         EUR: { label: '€0.89', url: `${paypalBaseUrl}/0.89EUR` },
-        INR: { label: '₹30', url: `upi://pay?pa=${upiId}&pn=GhostNSeek&am=30&cu=INR&tn=Generate%20Digital%20Echo`, amount: 30, description: 'View Your Digital Echo' },
+        INR: { label: '₹30', url: `upi://pay?pa=${upiId}&pn=GhostNSeek&am=30&cu=INR&tn=Generate%20Digital%20Echo`, amount: 30, description: 'Generate Your Digital Echo' },
         GBP: { label: '£0.89', url: `${paypalBaseUrl}/0.89GBP` },
         AUD: { label: 'A$0.89', url: `${paypalBaseUrl}/0.89AUD` },
     },
@@ -60,21 +60,22 @@ const contextConfig = {
         className: 'bg-gradient-to-r from-secondary to-pink-700 text-white'
     },
     nft: {
-        text: 'Pay to View Art',
+        text: 'Generate NFT Art',
         icon: ShoppingCart,
         variant: 'default',
         className: 'bg-gradient-to-r from-primary to-purple-600 text-white'
     },
 };
 
-interface PaymentButtonProps extends React.ComponentPropsWithoutRef<'div'> {
+interface PaymentButtonProps extends Omit<React.ComponentPropsWithoutRef<typeof Button>, 'context'> {
     context: 'support' | 'extend' | 'nft';
     size?: 'default' | 'sm' | 'lg' | 'icon' | null;
-    onPaymentInitiated?: () => void;
+    onPaymentSuccess?: () => void;
 }
 
+
 export const PaymentButton = React.forwardRef<HTMLDivElement, PaymentButtonProps>(
-    ({ context, size, className, onPaymentInitiated, ...props }, ref) => {
+    ({ context, size, className, onPaymentSuccess, ...props }, ref) => {
     const [selectedCurrency, setSelectedCurrency] = useState<Currency>('USD');
     const [isQrVisible, setIsQrVisible] = useState(false);
     const config = contextConfig[context];
@@ -83,26 +84,42 @@ export const PaymentButton = React.forwardRef<HTMLDivElement, PaymentButtonProps
     const Icon = config.icon;
 
     const handlePayment = () => {
-        if (onPaymentInitiated) {
-            onPaymentInitiated();
-        }
         if (selectedCurrency === 'INR') {
             setIsQrVisible(true);
         } else {
             window.open(paymentInfo.url, '_blank', 'noopener,noreferrer');
+            if (onPaymentSuccess) {
+              setTimeout(onPaymentSuccess, 1000); // Give a moment for the popup to open
+            }
         }
     };
+    
+    const handleQrClose = (paid: boolean) => {
+      setIsQrVisible(false);
+      if (paid && onPaymentSuccess) {
+        onPaymentSuccess();
+      }
+    }
 
     return (
         <>
-            <div className={cn("flex w-full", className)} ref={ref} {...props}>
-                <Button size={size || 'default'} className={cn(config.className, "rounded-r-none border-r-0 w-full")} onClick={handlePayment}>
+            <div className={cn("flex w-full", className)} ref={ref}>
+                <Button 
+                    size={size || 'default'} 
+                    className={cn(config.className, "rounded-r-none border-r-0 w-full")} 
+                    onClick={handlePayment}
+                    {...props}
+                >
                     <Icon className="mr-2" />
                     {config.text} ({paymentInfo.label})
                 </Button>
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <Button size={size || 'default'} className={cn(config.className, "rounded-l-none px-2")}>
+                        <Button 
+                            size={size || 'default'} 
+                            className={cn(config.className, "rounded-l-none px-2")}
+                            disabled={props.disabled}
+                        >
                             <ChevronDown />
                         </Button>
                     </DropdownMenuTrigger>
@@ -118,7 +135,7 @@ export const PaymentButton = React.forwardRef<HTMLDivElement, PaymentButtonProps
             {selectedCurrency === 'INR' && (
                  <UpiQrCodeDialog 
                     isOpen={isQrVisible}
-                    setIsOpen={setIsQrVisible}
+                    setIsOpen={handleQrClose}
                     upiString={paymentInfo.url}
                     amount={paymentInfo.amount}
                     description={paymentInfo.description}
