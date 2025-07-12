@@ -4,15 +4,26 @@ import { Button } from "@/components/ui/button";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { GhostIcon } from "@/components/icons";
+import { cookies } from "next/headers";
 
 export default async function NftPage({ params }: { params: { lobbyId: string } }) {
     const { lobbyId } = params;
+    const cookieStore = cookies();
+    const idToken = cookieStore.get('idToken')?.value;
+
+    if (!idToken) {
+        return <div className="min-h-screen flex flex-col items-center justify-center text-center p-4 text-destructive">Authentication error. Please try again.</div>
+    }
+
     let nftData;
     try {
-        nftData = await getAndGenerateNftArt(lobbyId);
+        nftData = await getAndGenerateNftArt(idToken, lobbyId);
     } catch (error) {
         console.error(error);
-        notFound();
+        return <div className="min-h-screen flex flex-col items-center justify-center text-center p-4">
+            <h1 className="mt-4 text-2xl font-headline text-destructive">Could Not Generate Art</h1>
+            <p className="text-white/70">There was an error creating your NFT. The clue card might not exist or an unknown error occurred.</p>
+        </div>
     }
     
     if (!nftData?.imageUrl) {
@@ -49,3 +60,4 @@ export default async function NftPage({ params }: { params: { lobbyId: string } 
         </div>
     );
 }
+

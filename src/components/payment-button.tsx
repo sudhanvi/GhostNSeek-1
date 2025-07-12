@@ -5,7 +5,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { Button, buttonVariants } from './ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu';
-import { ChevronDown, CreditCard, ShoppingCart, Heart, Album } from 'lucide-react';
+import { ChevronDown, CreditCard, ShoppingCart, Heart } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { VariantProps } from 'class-variance-authority';
 
@@ -35,11 +35,6 @@ const paymentOptions: Record<string, Record<Currency, PaymentInfo>> = {
         EUR: { label: '€4.99', url: `${paypalBaseUrl}/4.99EUR` },
         INR: { label: '₹250', url: `upi://pay?pa=${upiId}&pn=GhostNSeek&am=250&cu=INR&tn=Generate%20NFT%20Art` },
     },
-    audio: {
-        USD: { label: '$2.99', url: `${paypalBaseUrl}/2.99` },
-        EUR: { label: '€2.99', url: `${paypalBaseUrl}/2.99EUR` },
-        INR: { label: '₹150', url: `upi://pay?pa=${upiId}&pn=GhostNSeek&am=150&cu=INR&tn=Generate%20Audio%20Memory` },
-    }
 };
 
 const contextConfig = {
@@ -61,16 +56,16 @@ const contextConfig = {
         variant: 'outline',
         className: 'border-primary text-primary bg-transparent rounded-full hover:bg-primary hover:text-white'
     },
-    audio: {
+    audio: { // This is no longer used but we keep it to avoid breaking changes if it was used somewhere else unexpectedly.
         text: 'Generate Audio Memory',
-        icon: Album,
+        icon: CreditCard, // Placeholder
         variant: 'default',
         className: 'bg-gradient-to-r from-primary to-secondary text-white rounded-full'
     }
 };
 
 interface PaymentButtonProps extends VariantProps<typeof buttonVariants> {
-    context: 'support' | 'extend' | 'nft' | 'audio';
+    context: 'support' | 'extend' | 'nft';
 }
 
 export function PaymentButton({ context, size, className }: PaymentButtonProps) {

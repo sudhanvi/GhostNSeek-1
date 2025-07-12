@@ -6,77 +6,83 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/componen
 import { Check, ImageIcon } from "lucide-react";
 import { GhostIcon } from "../icons";
 import type { ClueCardData } from "@/actions/chat-actions";
+import React from 'react';
 
 
-export function ClueCard(props: Partial<ClueCardData> & { isPlaceholder?: boolean }) {
-  const { uniqueCode, tags, bulletPoints, generatedAt, isPlaceholder } = props;
-  const formattedDate = generatedAt ? new Date(generatedAt).toLocaleString() : '';
+type ClueCardProps = Partial<ClueCardData> & { isPlaceholder?: boolean };
 
-  if (isPlaceholder) {
-      return (
-          <div className="w-full max-w-lg aspect-[2/3] p-2">
-              <Card className="w-full h-full flex flex-col bg-black/50 border-2 border-dashed border-primary/30 text-white rounded-3xl shadow-lg items-center justify-center">
-                  <ImageIcon className="w-24 h-24 text-primary/50" />
-                  <p className="mt-4 text-white/50">Your memento will appear here.</p>
-              </Card>
+export const ClueCard = React.forwardRef<HTMLDivElement, ClueCardProps>(
+  (props, ref) => {
+    const { uniqueCode, tags, bulletPoints, generatedAt, isPlaceholder } = props;
+    const formattedDate = generatedAt ? new Date(generatedAt).toLocaleString() : '';
+
+    if (isPlaceholder) {
+        return (
+            <div className="w-full max-w-lg aspect-[2/3] p-2">
+                <Card className="w-full h-full flex flex-col bg-black/50 border-2 border-dashed border-primary/30 text-white rounded-3xl shadow-lg items-center justify-center">
+                    <ImageIcon className="w-24 h-24 text-primary/50" />
+                    <p className="mt-4 text-white/50">Your memento will appear here.</p>
+                </Card>
+            </div>
+        )
+    }
+
+    return (
+      <div ref={ref} className="w-full max-w-lg aspect-[2/3] p-2 drop-shadow-2xl">
+        <Card 
+          className="w-full h-full flex flex-col bg-cover bg-center text-white rounded-3xl shadow-2xl shadow-purple-900/50"
+          style={{backgroundImage: 'url(https://placehold.co/1080x1620.png)', backgroundBlendMode: 'overlay'}}
+          data-ai-hint="spooky gradient"
+        >
+          <div className="w-full h-full flex flex-col bg-black/60 backdrop-blur-md rounded-3xl p-6 md:p-8 relative overflow-hidden">
+             <div className="absolute -top-1/4 -right-1/4 w-1/2 h-1/2 bg-primary/30 rounded-full blur-3xl animate-pulse"></div>
+             <div className="absolute -bottom-1/4 -left-1/4 w-1/2 h-1/2 bg-secondary/30 rounded-full blur-3xl animate-pulse animation-delay-400"></div>
+
+            <CardHeader>
+              <div className="flex items-center justify-between text-primary">
+                  <div className="flex items-center gap-3">
+                      <GhostIcon className="w-10 h-10"/>
+                      <span className="font-headline text-4xl tracking-wider">Ghost n Seek</span>
+                  </div>
+              </div>
+              <CardTitle className="font-code text-xl text-secondary pt-2 tracking-widest">{uniqueCode}</CardTitle>
+            </CardHeader>
+
+            <CardContent className="flex-grow space-y-4 z-10">
+              <div className="flex flex-wrap gap-2">
+                {tags?.map((tag, index) => (
+                  <Badge key={index} className="bg-primary/80 border-primary text-white font-headline text-lg px-4 py-1 tracking-wide shadow-md">
+                    {tag}
+                  </Badge>
+                ))}
+              </div>
+              <p className="text-white/80">Can you find this person?</p>
+              <ul className="space-y-3 font-body">
+                {bulletPoints?.map((point, index) => (
+                  <li key={index} className="flex items-start gap-3">
+                    <Check className="w-5 h-5 mt-1 text-secondary flex-shrink-0" />
+                    <span className="text-base">{point}</span>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+
+            <CardFooter className="text-xs text-white/50 justify-self-end z-10">
+              {formattedDate && `Generated At: ${formattedDate}`}
+            </CardFooter>
+            <div className="absolute inset-0 rounded-3xl border border-white/10 pointer-events-none vignette"></div>
           </div>
-      )
+          <style jsx>{`
+              .vignette {
+                  box-shadow: inset 0 0 80px 40px rgba(0,0,0,0.7);
+              }
+              .animation-delay-400 {
+                  animation-delay: 400ms;
+              }
+          `}</style>
+        </Card>
+      </div>
+    );
   }
-
-  return (
-    <div className="w-full max-w-lg aspect-[2/3] p-2 drop-shadow-2xl">
-      <Card 
-        className="w-full h-full flex flex-col bg-cover bg-center text-white rounded-3xl shadow-2xl shadow-purple-900/50"
-        style={{backgroundImage: 'url(https://placehold.co/1080x1620.png)', backgroundBlendMode: 'overlay'}}
-        data-ai-hint="spooky gradient"
-      >
-        <div className="w-full h-full flex flex-col bg-black/60 backdrop-blur-md rounded-3xl p-6 md:p-8 relative overflow-hidden">
-           <div className="absolute -top-1/4 -right-1/4 w-1/2 h-1/2 bg-primary/30 rounded-full blur-3xl animate-pulse"></div>
-           <div className="absolute -bottom-1/4 -left-1/4 w-1/2 h-1/2 bg-secondary/30 rounded-full blur-3xl animate-pulse animation-delay-400"></div>
-
-          <CardHeader>
-            <div className="flex items-center justify-between text-primary">
-                <div className="flex items-center gap-3">
-                    <GhostIcon className="w-10 h-10"/>
-                    <span className="font-headline text-4xl tracking-wider">Ghost n Seek</span>
-                </div>
-            </div>
-            <CardTitle className="font-code text-xl text-secondary pt-2 tracking-widest">{uniqueCode}</CardTitle>
-          </CardHeader>
-
-          <CardContent className="flex-grow space-y-4 z-10">
-            <div className="flex flex-wrap gap-2">
-              {tags?.map((tag, index) => (
-                <Badge key={index} className="bg-primary/80 border-primary text-white font-headline text-lg px-4 py-1 tracking-wide shadow-md">
-                  {tag}
-                </Badge>
-              ))}
-            </div>
-            <p className="text-white/80">Can you find this person?</p>
-            <ul className="space-y-3 font-body">
-              {bulletPoints?.map((point, index) => (
-                <li key={index} className="flex items-start gap-3">
-                  <Check className="w-5 h-5 mt-1 text-secondary flex-shrink-0" />
-                  <span className="text-base">{point}</span>
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-
-          <CardFooter className="text-xs text-white/50 justify-self-end z-10">
-            {formattedDate && `Generated At: ${formattedDate}`}
-          </CardFooter>
-          <div className="absolute inset-0 rounded-3xl border border-white/10 pointer-events-none vignette"></div>
-        </div>
-        <style jsx>{`
-            .vignette {
-                box-shadow: inset 0 0 80px 40px rgba(0,0,0,0.7);
-            }
-            .animation-delay-400 {
-                animation-delay: 400ms;
-            }
-        `}</style>
-      </Card>
-    </div>
-  );
-}
+);
+ClueCard.displayName = "ClueCard";

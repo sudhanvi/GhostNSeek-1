@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview Generates NFT art based on clue card content.
@@ -24,36 +25,35 @@ const GenerateNftArtOutputSchema = z.object({
 
 
 export async function generateNftArt(input: GenerateNftArtInput): Promise<Omit<GenerateNftArtOutput, 'uniqueCode'>> {
-  
-  const generateNftArtFlow = ai.defineFlow(
-    {
-      name: 'generateNftArtFlow',
-      inputSchema: GenerateNftArtInputSchema,
-      outputSchema: z.object({ imageUrl: z.string() }),
-    },
-    async (input) => {
-      const {media} = await ai.generate({
-        model: 'googleai/gemini-2.0-flash-preview-image-generation',
-        prompt: `Generate an abstract, spooky, and ethereal piece of digital art in an NFT style. The art should be inspired by the following concepts:
-
-        Themes: ${input.tags.join(', ')}
-        
-        Evoke the feelings and moments described in these points:
-        - ${input.bulletPoints.join('\n- ')}
-        
-        The style should be mysterious, with glowing elements and a dark, atmospheric mood suitable for the "Ghost N Seek" app. Focus on digital abstract art.`,
-        config: {
-          responseModalities: ['TEXT', 'IMAGE'],
-        },
-      });
-
-      if (!media?.url) {
-        throw new Error('Image generation failed.');
-      }
-
-      return { imageUrl: media.url };
-    }
-  );
-
   return generateNftArtFlow(input);
 }
+
+const generateNftArtFlow = ai.defineFlow(
+  {
+    name: 'generateNftArtFlow',
+    inputSchema: GenerateNftArtInputSchema,
+    outputSchema: z.object({ imageUrl: z.string() }),
+  },
+  async (input) => {
+    const {media} = await ai.generate({
+      model: 'googleai/gemini-2.0-flash-preview-image-generation',
+      prompt: `Generate an abstract, spooky, and ethereal piece of digital art in an NFT style. The art should be inspired by the following concepts:
+
+      Themes: ${input.tags.join(', ')}
+      
+      Evoke the feelings and moments described in these points:
+      - ${input.bulletPoints.join('\n- ')}
+      
+      The style should be mysterious, with glowing elements and a dark, atmospheric mood suitable for the "Ghost N Seek" app. Focus on digital abstract art.`,
+      config: {
+        responseModalities: ['TEXT', 'IMAGE'],
+      },
+    });
+
+    if (!media?.url) {
+      throw new Error('Image generation failed.');
+    }
+
+    return { imageUrl: media.url };
+  }
+);

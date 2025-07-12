@@ -1,18 +1,19 @@
 
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { getClueCardData, ClueCardData } from "@/actions/chat-actions";
 import { Button } from "@/components/ui/button";
 import { auth } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Sparkles, Paintbrush, Heart, Coffee, FileText } from "lucide-react";
+import { Loader2, Sparkles, Paintbrush, Heart, Share2, Download } from "lucide-react";
 import { ClueCard } from "@/components/clue/clue-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { AdPlaceholder } from "@/components/ad-placeholder";
 import { PaymentButton } from "@/components/payment-button";
 import Link from "next/link";
+import { toPng } from 'html-to-image';
 
 
 export default function CraftClueCardPage() {
@@ -21,8 +22,11 @@ export default function CraftClueCardPage() {
     const { toast } = useToast();
 
     const [isLoading, setIsLoading] = useState(false);
+    const [isSharing, setIsSharing] = useState(false);
     const [clueData, setClueData] = useState<{ p1Clues: ClueCardData, p2Clues: ClueCardData } | null>(null);
     const [error, setError] = useState<string | null>(null);
+
+    const theirCardRef = useRef<HTMLDivElement>(null);
 
     const handleGenerateClues = async () => {
         if (!auth.currentUser) {
@@ -35,7 +39,6 @@ export default function CraftClueCardPage() {
             const idToken = await auth.currentUser.getIdToken();
             const data = await getClueCardData(idToken, lobbyId);
             if (data) {
-                // The server now returns both sets of clues
                 setClueData(data);
                 toast({ title: "Success!", description: "Your clue cards have been generated." });
             } else {
@@ -50,6 +53,39 @@ export default function CraftClueCardPage() {
             setIsLoading(false);
         }
     };
+    
+    const handleShare = async () => {
+        if (!theirCardRef.current) {
+            toast({ variant: "destructive", title: "Error", description: "Card element not found." });
+            return;
+        }
+        setIsSharing(true);
+
+        try {
+            const dataUrl = await toPng(theirCardRef.current, { quality: 1.0, pixelRatio: 2 });
+            const blob = await (await fetch(dataUrl)).blob();
+            const file = new File([blob], `ghost-n-seek-card-${lobbyId}.png`, { type: blob.type });
+
+            if (navigator.share && navigator.canShare({ files: [file] })) {
+                await navigator.share({
+                    title: 'Ghost N Seek Clue Card',
+                    text: 'Can you find me? Here are your clues!',
+                    files: [file],
+                });
+            } else {
+                // Fallback for desktop or browsers that don't support sharing files
+                const link = document.createElement('a');
+                link.href = dataUrl;
+                link.download = `ghost-n-seek-card-${lobbyId}.png`;
+                link.click();
+            }
+        } catch (err) {
+            console.error('Failed to share card:', err);
+            toast({ variant: "destructive", title: "Sharing Failed", description: "Could not share or download the card." });
+        } finally {
+            setIsSharing(false);
+        }
+    };
 
     const userCard = clueData?.p1Clues.isForParticipant1 ? clueData.p1Clues : clueData?.p2Clues;
     const theirCard = clueData?.p1Clues.isForParticipant1 ? clueData.p2Clues : clueData?.p1Clues;
@@ -62,7 +98,6 @@ export default function CraftClueCardPage() {
             </header>
             
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                {/* Left Controls Column */}
                 <div className="lg:col-span-1 space-y-6">
                     <Card className="bg-black/30 border-purple-500/30">
                         <CardHeader>
@@ -85,7 +120,6 @@ export default function CraftClueCardPage() {
                         </CardHeader>
                         <CardContent className="space-y-4">
                            <Link href={`/nft/${lobbyId}`}><PaymentButton context="nft" className="w-full" /></Link>
-                           <Link href={`/audio/${lobbyId}`}><PaymentButton context="audio" className="w-full" /></Link>
                         </CardContent>
                     </Card>
 
@@ -102,12 +136,16 @@ export default function CraftClueCardPage() {
                     <AdPlaceholder width={300} height={250} className="mx-auto" />
                 </div>
 
-                {/* Right Previews Column */}
                 <div className="lg:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-8">
                     <div>
                         <h2 className="text-2xl font-headline text-center mb-4 text-white">Their Card <span className="text-base font-body text-white/70">(Share this to find them!)</span></h2>
-                        <ClueCard {...theirCard} isPlaceholder={!theirCard} />
-                         {theirCard && <Button className="w-full mt-4 bg-gradient-to-r from-primary to-secondary text-white">Share Their Card</Button>}
+                        <ClueCard {...theirCard} isPlaceholder={!theirCard} ref={theirCardRef} />
+                         {theirCard && (
+                            <Button onClick={handleShare} disabled={isSharing} className="w-full mt-4 bg-gradient-to-r from-primary to-secondary text-white">
+                                {isSharing ? <Loader2 className="animate-spin mr-2" /> : (navigator.share ? <Share2 /> : <Download />)}
+                                {isSharing ? 'Preparing...' : (navigator.share ? 'Share Their Card' : 'Download Their Card')}
+                            </Button>
+                         )}
                     </div>
                      <div>
                         <h2 className="text-2xl font-headline text-center mb-4 text-white">Your Card <span className="text-base font-body text-white/70">(What they might be looking for)</span></h2>
