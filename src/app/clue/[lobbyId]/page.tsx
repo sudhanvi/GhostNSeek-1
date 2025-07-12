@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PaymentButton } from "@/components/payment-button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Album, BrainCircuit, Gamepad2, Heart } from "lucide-react";
 
 export default async function ClueCardPage({ params }: { params: { lobbyId: string } }) {
   const { lobbyId } = params;
@@ -31,14 +33,39 @@ export default async function ClueCardPage({ params }: { params: { lobbyId: stri
       <ClueCard {...clueData} />
       
       <div className="mt-8 flex flex-col items-center gap-4 w-full max-w-lg">
-        <div className="flex flex-col sm:flex-row gap-4 w-full">
-            <Button className="bg-gradient-to-r from-primary to-secondary text-white rounded-full shadow-lg flex-1">Share Clue Card</Button>
-            <Link href={`/nft/${lobbyId}`} className="flex-1">
-              <PaymentButton context="nft" />
+        <Card className="w-full bg-black/30 border-purple-500/30">
+          <CardHeader>
+            <CardTitle className="font-headline text-2xl text-primary flex items-center gap-2">Unlock More</CardTitle>
+            <CardDescription>Enhance your memory of this connection with a unique digital keepsake.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <Link href={`/audio/${lobbyId}`}>
+              <PaymentButton context="audio" className="w-full" />
             </Link>
-        </div>
+            <Link href={`/nft/${lobbyId}`}>
+              <PaymentButton context="nft" className="w-full" />
+            </Link>
+
+            <div className="relative my-4">
+              <div className="absolute inset-0 flex items-center">
+                <span className="w-full border-t border-white/20" />
+              </div>
+              <div className="relative flex justify-center text-xs uppercase">
+                <span className="bg-background px-2 text-muted-foreground">Coming Soon</span>
+              </div>
+            </div>
+
+            <Button disabled variant="outline" className="w-full rounded-full border-white/20 text-white/50 cursor-not-allowed">
+              <BrainCircuit className="mr-2"/> Reveal a Match
+            </Button>
+            <Button disabled variant="outline" className="w-full rounded-full border-white/20 text-white/50 cursor-not-allowed">
+              <Gamepad2 className="mr-2"/> Create a Puzzle
+            </Button>
+            
+          </CardContent>
+        </Card>
         
-        <div className="text-center mt-4 p-4 rounded-lg bg-black/20 w-full">
+        <div className="text-center mt-4 p-4 rounded-lg bg-black/20 w-full max-w-lg">
             <p className="text-sm text-white/70 mb-2">Enjoying Ghost N Seek?</p>
             <PaymentButton context="support" />
         </div>
@@ -47,10 +74,6 @@ export default async function ClueCardPage({ params }: { params: { lobbyId: stri
             <Link href="/">
                 <Button variant="ghost" className="text-white/70 hover:text-white">Find Another Ghost</Button>
             </Link>
-        </div>
-
-        <div className="mt-8">
-            <AdPlaceholder width={300} height={250} />
         </div>
 
       </div>

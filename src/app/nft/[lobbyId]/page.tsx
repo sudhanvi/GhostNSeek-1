@@ -40,9 +40,11 @@ export default async function NftPage({ params }: { params: { lobbyId: string } 
                 <p className="font-code text-secondary text-xl tracking-widest">{nftData.uniqueCode}</p>
                 <h2 className="text-3xl font-headline text-white mt-2">Your Digital Echo</h2>
             </div>
-             <div className="mt-6 flex gap-4">
+             <div className="mt-8 flex gap-4">
                 <Button className="bg-gradient-to-r from-primary to-secondary text-white rounded-full shadow-lg">Share Your Art</Button>
-                <Button variant="outline" className="rounded-full bg-transparent text-white border-white/50 hover:bg-white/10 hover:text-white">Download</Button>
+                <a href={nftData.imageUrl} download={`ghost-n-seek-art-${nftData.uniqueCode}.png`}>
+                    <Button variant="outline" className="rounded-full bg-transparent text-white border-white/50 hover:bg-white/10 hover:text-white">Download</Button>
+                </a>
             </div>
         </div>
     );

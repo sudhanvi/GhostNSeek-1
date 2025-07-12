@@ -5,7 +5,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { Button, buttonVariants } from './ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu';
-import { ChevronDown, CreditCard, ShoppingCart, Heart } from 'lucide-react';
+import { ChevronDown, CreditCard, ShoppingCart, Heart, Album } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { VariantProps } from 'class-variance-authority';
 
@@ -35,6 +35,11 @@ const paymentOptions: Record<string, Record<Currency, PaymentInfo>> = {
         EUR: { label: '€4.99', url: `${paypalBaseUrl}/4.99EUR` },
         INR: { label: '₹250', url: `upi://pay?pa=${upiId}&pn=GhostNSeek&am=250&cu=INR&tn=Generate%20NFT%20Art` },
     },
+    audio: {
+        USD: { label: '$2.99', url: `${paypalBaseUrl}/2.99` },
+        EUR: { label: '€2.99', url: `${paypalBaseUrl}/2.99EUR` },
+        INR: { label: '₹150', url: `upi://pay?pa=${upiId}&pn=GhostNSeek&am=150&cu=INR&tn=Generate%20Audio%20Memory` },
+    }
 };
 
 const contextConfig = {
@@ -42,7 +47,7 @@ const contextConfig = {
         text: 'Support Developer',
         icon: Heart,
         variant: 'default',
-        className: 'bg-gradient-to-r from-pink-500 to-rose-500 text-white rounded-full flex-1'
+        className: 'bg-gradient-to-r from-pink-500 to-rose-500 text-white rounded-full'
     },
     extend: {
         text: 'Extend Chat',
@@ -54,12 +59,18 @@ const contextConfig = {
         text: 'Generate NFT Art',
         icon: ShoppingCart,
         variant: 'outline',
-        className: 'border-primary text-primary bg-transparent rounded-full hover:bg-primary hover:text-white flex-1'
+        className: 'border-primary text-primary bg-transparent rounded-full hover:bg-primary hover:text-white'
+    },
+    audio: {
+        text: 'Generate Audio Memory',
+        icon: Album,
+        variant: 'default',
+        className: 'bg-gradient-to-r from-primary to-secondary text-white rounded-full'
     }
 };
 
 interface PaymentButtonProps extends VariantProps<typeof buttonVariants> {
-    context: 'support' | 'extend' | 'nft';
+    context: 'support' | 'extend' | 'nft' | 'audio';
 }
 
 export function PaymentButton({ context, size, className }: PaymentButtonProps) {
@@ -70,16 +81,16 @@ export function PaymentButton({ context, size, className }: PaymentButtonProps) 
     const Icon = config.icon;
 
     return (
-        <div className={cn("flex", context !== 'extend' && 'w-full')}>
+        <div className={cn("flex w-full", className)}>
             <Link href={paymentInfo.url} target="_blank" rel="noopener noreferrer" className="flex-grow">
-                 <Button size={size} className={cn(config.className, "rounded-r-none border-r-0", className)}>
+                 <Button size={size} className={cn(config.className, "rounded-r-none border-r-0 w-full")}>
                     <Icon className="mr-2" />
                     {config.text} ({paymentInfo.label})
                 </Button>
             </Link>
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                    <Button size={size} className={cn(config.className, "rounded-l-none px-2", className)}>
+                    <Button size={size} className={cn(config.className, "rounded-l-none px-2")}>
                         <ChevronDown />
                     </Button>
                 </DropdownMenuTrigger>

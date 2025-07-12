@@ -10,6 +10,7 @@ import { revalidatePath } from "next/cache";
 import { generateClueCardContent, GenerateClueCardContentInput, GenerateClueCardContentOutput } from "@/ai/flows/generate-clue-card-content";
 import { generateNftArt, GenerateNftArtInput, GenerateNftArtOutput } from "@/ai/flows/generate-nft-art";
 import { moderateMessage } from "@/ai/flows/moderate-message";
+import { generateAudioMemory, GenerateAudioMemoryInput, GenerateAudioMemoryOutput } from "@/ai/flows/generate-audio-memory";
 
 export async function findOrCreateLobby(userId: string): Promise<{ lobbyId: string }> {
   const lobbiesRef = db.collection("lobbies");
@@ -210,4 +211,41 @@ export async function getAndGenerateNftArt(lobbyId: string): Promise<GenerateNft
     await lobbyRef.update({ nftImageUrl: nftArt.imageUrl });
 
     return { ...nftArt, uniqueCode: updatedLobbyData.clueData.uniqueCode };
+}
+
+export async function getAndGenerateAudioMemory(lobbyId: string): Promise<GenerateAudioMemoryOutput | null> {
+    const lobbyRef = db.doc(`lobbies/${lobbyId}`);
+    const lobbyDoc = await lobbyRef.get();
+
+    if (!lobbyDoc.exists) {
+        throw new Error("Lobby not found");
+    }
+
+    const lobbyData = lobbyDoc.data()!;
+    if (lobbyData.audioMemoryUrl) {
+        return { audioUrl: lobbyData.audioMemoryUrl };
+    }
+
+    const messagesRef = db.collection(`lobbies/${lobbyId}/messages`);
+    const messagesQuery = messagesRef.orderBy('createdAt');
+    const messagesSnapshot = await messagesQuery.get();
+
+    if (messagesSnapshot.empty) {
+        throw new Error("Cannot generate audio memory for an empty chat.");
+    }
+
+    const transcript: string[] = messagesSnapshot.docs
+        .map(doc => {
+            const data = doc.data();
+            // We use simple "Speaker1" and "Speaker2" based on the participant order.
+            const speaker = data.senderId === lobbyData.participantIds[0] ? 'Speaker1' : 'Speaker2';
+            return `${speaker}: ${data.text}`;
+        });
+
+    const aiInput: GenerateAudioMemoryInput = { transcript };
+    const { audioUrl } = await generateAudioMemory(aiInput);
+
+    await lobbyRef.update({ audioMemoryUrl: audioUrl });
+
+    return { audioUrl };
 }
