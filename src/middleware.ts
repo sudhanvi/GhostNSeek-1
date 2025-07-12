@@ -1,31 +1,21 @@
 
-import { getApps, initializeApp, cert } from 'firebase-admin/app';
 import { NextRequest, NextResponse } from 'next/server';
-
-// Initialize Firebase Admin SDK if it hasn't been already
-if (!getApps().length) {
-    initializeApp({
-        credential: cert({
-            projectId: process.env.FIREBASE_PROJECT_ID,
-            clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-            privateKey: process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n'),
-        }),
-    });
-}
 
 export async function middleware(req: NextRequest) {
     const idToken = req.cookies.get('idToken')?.value;
 
     if (!idToken) {
-        // If no token, we can't do anything server-side that needs auth,
-        // but we'll let the request through. The page itself will handle auth state.
+        // If no token is present, we will still allow the request to proceed.
+        // The individual pages are responsible for handling unauthenticated users.
         return NextResponse.next();
     }
     
-    // Pass the token to the server component via request headers
+    // Clone the request headers and set the Authorization header.
+    // This passes the user's auth token to the backend functions.
     const requestHeaders = new Headers(req.headers);
     requestHeaders.set('Authorization', `Bearer ${idToken}`);
 
+    // Return the new response with the updated headers.
     return NextResponse.next({
         request: {
             headers: requestHeaders,
@@ -33,7 +23,8 @@ export async function middleware(req: NextRequest) {
     });
 }
 
-// This middleware will run on the clue page to pass the auth token
+// This middleware will run on all paths that require server-side
+// authentication to function correctly.
 export const config = {
     matcher: ['/clue/:path*', '/audio/:path*', '/nft/:path*'],
 };
