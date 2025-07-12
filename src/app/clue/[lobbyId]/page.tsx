@@ -29,11 +29,13 @@ async function ClueCardDisplay({ lobbyId }: { lobbyId: string }) {
         if (error instanceof Error && (error.message.includes("Authentication") || error.message.includes("not found"))) {
              return <div className="text-center p-8 text-destructive">Error: Not authenticated or invalid lobby. Please start a new chat.</div>;
         }
-        notFound();
+        // For other errors, we can show a more generic message or a notFound page
+        return <div className="text-center p-8 text-destructive">An unexpected error occurred while generating your clue card.</div>;
     }
 
     if (!clueData) {
-        notFound();
+        // This case would be hit if getClueCardData returns null without throwing an error
+        return <div className="text-center p-8 text-destructive">Could not generate a clue card. The chat might have been empty.</div>;
     }
 
     return (

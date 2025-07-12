@@ -31,9 +31,9 @@ export default function Home() {
       // Redirect to the new chat page
       router.push(`/chat/${lobbyId}`);
     } catch (err) {
-      console.error("Could not find or create a lobby, will keep trying:", err);
-      // We no longer show the error to the user to create a "queue" feeling.
-      // The button remains in a "seeking" state.
+      console.error("Could not find or create a lobby:", err);
+      setError("Failed to find a chat lobby. Please try again in a moment.");
+      setIsFindingLobby(false);
     }
   };
 
@@ -66,6 +66,7 @@ export default function Home() {
             "Start Chat"
           )}
         </Button>
+        {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
       </div>
 
 
