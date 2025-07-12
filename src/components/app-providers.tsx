@@ -18,6 +18,7 @@ const AppContext = createContext<AppContextType>({
 
 // Helper to set a cookie
 function setCookie(name: string, value: string, days: number) {
+    if (typeof document === 'undefined') return;
     let expires = "";
     if (days) {
         const date = new Date();
@@ -32,6 +33,12 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!auth) {
+        console.error("Firebase Auth is not initialized. Check your .env file.");
+        setLoading(false);
+        return;
+    }
+
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       if (currentUser) {
         setUser(currentUser);
@@ -68,6 +75,16 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
         <p className="mt-4 text-lg font-headline">Summoning a ghost...</p>
       </div>
     );
+  }
+
+  if (!user) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen text-center">
+        <GhostIcon className="w-24 h-24 text-destructive" />
+        <h1 className="mt-4 text-2xl font-headline">Authentication Failed</h1>
+        <p className="max-w-md text-white/70">Could not connect to Firebase. Please ensure your environment variables (`.env` file) are set up correctly.</p>
+      </div>
+    )
   }
 
   return (
