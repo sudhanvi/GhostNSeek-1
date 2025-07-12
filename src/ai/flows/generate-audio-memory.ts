@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview Generates an audio memory from a chat transcript.
@@ -11,12 +12,12 @@ import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
 import wav from 'wav';
 
-export const GenerateAudioMemoryInputSchema = z.object({
+const GenerateAudioMemoryInputSchema = z.object({
   transcript: z.array(z.string()).describe('The chat transcript, with each line prefixed by "Speaker1: " or "Speaker2: ".'),
 });
 export type GenerateAudioMemoryInput = z.infer<typeof GenerateAudioMemoryInputSchema>;
 
-export const GenerateAudioMemoryOutputSchema = z.object({
+const GenerateAudioMemoryOutputSchema = z.object({
   audioUrl: z.string().describe("The data URI of the generated WAV audio file."),
 });
 export type GenerateAudioMemoryOutput = z.infer<typeof GenerateAudioMemoryOutputSchema>;
@@ -78,9 +79,8 @@ Transcript:
     const script = scriptOutput.script;
 
     // 2. Generate audio from the script
-    const ttsModel = ai.model('googleai/gemini-2.5-flash-preview-tts');
     const { media } = await ai.generate({
-      model: ttsModel,
+      model: 'googleai/gemini-2.5-flash-preview-tts',
       prompt: script,
       config: {
         responseModalities: ['AUDIO'],
