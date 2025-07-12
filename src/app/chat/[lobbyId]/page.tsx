@@ -94,7 +94,7 @@ export default function ChatPage() {
 
     const handleEndChat = async () => {
         await endChatAction(lobbyId);
-        router.push(`/clue/${lobbyId}`);
+        router.push(`/craft/${lobbyId}`);
     };
 
     if (loading || !currentUserId) {

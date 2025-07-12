@@ -27,5 +27,5 @@ export async function middleware(req: NextRequest) {
 // authentication to function correctly. This is mainly for page loads,
 // not for server actions which should get the token passed directly.
 export const config = {
-    matcher: ['/', '/chat/:path*', '/clue/:path*', '/audio/:path*', '/nft/:path*'],
+    matcher: ['/chat/:path*', '/craft/:path*', '/audio/:path*', '/nft/:path*'],
 };

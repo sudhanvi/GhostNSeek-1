@@ -104,7 +104,7 @@ export async function endChat(lobbyId: string) {
                 transaction.update(lobbyRef, { status: "ended" });
             }
         });
-        revalidatePath(`/clue/${lobbyId}`);
+        revalidatePath(`/craft/${lobbyId}`);
         return { success: true };
     } catch (error) {
         console.error("Failed to end chat:", error);
@@ -117,7 +117,7 @@ export type ClueCardData = GenerateClueCardContentOutput['participant1Clues'] & 
     isForParticipant1: boolean;
 };
 
-export async function getClueCardData(idToken: string, lobbyId: string): Promise<ClueCardData | null> {
+export async function getClueCardData(idToken: string, lobbyId: string): Promise<{ p1Clues: ClueCardData, p2Clues: ClueCardData } | null> {
     const currentUserId = await getUserIdFromToken(idToken);
     const lobbyRef = db.doc(`lobbies/${lobbyId}`);
     const lobbyDoc = await lobbyRef.get();
@@ -127,45 +127,28 @@ export async function getClueCardData(idToken: string, lobbyId: string): Promise
     }
 
     const lobbyData = lobbyDoc.data()!;
-
-    // Determine if the current user is participant 1 or 2
     const isParticipant1 = lobbyData.participantIds[0] === currentUserId;
 
+    // If data already exists, format and return it.
     if (lobbyData.clueData) {
         const clueData = lobbyData.clueData;
         const generatedAt = clueData.generatedAt instanceof Timestamp
             ? clueData.generatedAt.toDate().toISOString()
             : new Date(clueData.generatedAt._seconds * 1000).toISOString();
         
-        // Return the correct set of clues for the current user
-        const userClues = isParticipant1 ? clueData.participant1Clues : clueData.participant2Clues;
-
-        return { ...userClues, generatedAt, isForParticipant1 };
+        return {
+            p1Clues: { ...clueData.participant1Clues, generatedAt, isForParticipant1: isParticipant1 },
+            p2Clues: { ...clueData.participant2Clues, generatedAt, isForParticipant1: !isParticipant1 }
+        };
     }
     
+    // Otherwise, generate it.
     const messagesRef = db.collection(`lobbies/${lobbyId}/messages`);
     const messagesQuery = messagesRef.orderBy('createdAt');
     const messagesSnapshot = await messagesQuery.get();
 
     if (messagesSnapshot.empty) {
-        const defaultClues = {
-            uniqueCode: `#GH-${String(Math.floor(10000 + Math.random() * 90000))}`,
-            tags: ["mystery", "silence", "ghosting"],
-            bulletPoints: [
-                "A connection was made, but no words were exchanged.",
-                "Two spirits passed in the digital night.",
-                "The silence itself is the clue.",
-            ],
-        };
-        const defaultClueData = {
-            participant1Clues: defaultClues,
-            participant2Clues: defaultClues,
-            generatedAt: Timestamp.now()
-        };
-
-        await lobbyRef.update({ clueData: defaultClueData });
-
-        return { ...defaultClues, generatedAt: (defaultClueData.generatedAt.toDate()).toISOString(), isForParticipant1 };
+         throw new Error("Cannot generate clues for an empty chat.");
     }
     
     const transcript = messagesSnapshot.docs.map(doc => {
@@ -184,13 +167,12 @@ export async function getClueCardData(idToken: string, lobbyId: string): Promise
 
     await lobbyRef.update({ clueData: finalClueData });
 
-    const generatedAt = finalClueData.generatedAt instanceof Timestamp
-        ? finalClueData.generatedAt.toDate().toISOString()
-        : new Date(finalClueData.generatedAt._seconds * 1000).toISOString();
+    const generatedAt = finalClueData.generatedAt.toDate().toISOString();
 
-    const userClues = isParticipant1 ? finalClueData.participant1Clues : finalClueData.participant2Clues;
-
-    return { ...userClues, generatedAt, isForParticipant1 };
+    return {
+        p1Clues: { ...finalClueData.participant1Clues, generatedAt, isForParticipant1: isParticipant1 },
+        p2Clues: { ...finalClueData.participant2Clues, generatedAt, isForParticipant1: !isParticipant1 }
+    };
 }
 
 export async function extendChat(lobbyId: string) {
