@@ -26,5 +26,5 @@ export async function middleware(req: NextRequest) {
 // This middleware will run on all paths that require server-side
 // authentication to function correctly.
 export const config = {
-    matcher: ['/clue/:path*', '/audio/:path*', '/nft/:path*'],
+    matcher: ['/', '/clue/:path*', '/audio/:path*', '/nft/:path*'],
 };
