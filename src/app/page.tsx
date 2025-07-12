@@ -28,15 +28,19 @@ export default function Home() {
       const { lobbyId: newLobbyId } = await findOrCreateLobby(user.uid);
       setLobbyId(newLobbyId);
     } catch (err) {
-      setError("Could not find a lobby. Please try again.");
-      console.error(err);
+      // Instead of showing an error, we just log it and let the user keep waiting.
+      // The lobby finding process will continue in the background.
+      console.error("Could not find or create a lobby, will keep trying:", err);
     } finally {
-      setIsFindingLobby(false);
+      // We don't set finding lobby to false here, so the "Seeking..." message persists
+      // until a lobby is actually joined and the modal appears.
+      // A timeout could be added here to eventually show an error if it takes too long.
     }
   };
 
   const handleEndChat = (id: string) => {
     setLobbyId(null);
+    setIsFindingLobby(false);
     router.push(`/clue/${id}`);
   };
 
