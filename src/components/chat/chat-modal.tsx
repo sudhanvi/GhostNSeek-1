@@ -1,3 +1,4 @@
+
 "use client";
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -10,6 +11,7 @@ import { sendMessage, endChat as endChatAction } from "@/actions/chat-actions";
 import { Loader2, Send, Timer, X } from "lucide-react";
 import CountdownTimer from "./countdown-timer";
 import { GhostIcon } from "../icons";
+import { LocalizedButtons } from "../localized-buttons";
 
 interface ChatModalProps {
   lobbyId: string;
@@ -56,8 +58,7 @@ export default function ChatModal({ lobbyId, currentUserId, onEndChat }: ChatMod
                 <div className="flex items-center gap-2 font-code text-primary"><Timer className="w-4 h-4" /> 03:00</div>
             )}
             <div className="flex items-center gap-2">
-                <Button size="sm" className="bg-gradient-to-r from-primary to-purple-700 rounded-full text-xs" disabled>+3m</Button>
-                <Button size="sm" className="bg-gradient-to-r from-secondary to-pink-700 rounded-full text-xs" disabled>Extend ($0.99)</Button>
+                <LocalizedButtons context="extend" />
                 <Button size="sm" variant="destructive" className="rounded-full text-xs" onClick={handleEndChat}><X className="w-4 h-4 mr-1" /> End Chat</Button>
             </div>
           </div>

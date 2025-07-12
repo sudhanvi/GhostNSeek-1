@@ -140,3 +140,16 @@ export async function getClueCardData(lobbyId: string): Promise<GenerateClueCard
 
     return { ...finalClueData, generatedAt };
 }
+
+export async function extendChat(lobbyId: string) {
+    const lobbyRef = db.doc(`lobbies/${lobbyId}`);
+    try {
+        await lobbyRef.update({
+            endsAt: FieldValue.serverTimestamp(), // Placeholder for now
+        });
+        return { success: true };
+    } catch (error) {
+        console.error("Failed to extend chat:", error);
+        return { success: false };
+    }
+}

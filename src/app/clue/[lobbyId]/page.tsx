@@ -1,9 +1,11 @@
+
 import { getClueCardData } from "@/actions/chat-actions";
 import { AdPlaceholder } from "@/components/ad-placeholder";
 import { ClueCard } from "@/components/clue/clue-card";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { LocalizedButtons } from "@/components/localized-buttons";
 
 export default async function ClueCardPage({ params }: { params: { lobbyId: string } }) {
   const { lobbyId } = params;
@@ -18,10 +20,6 @@ export default async function ClueCardPage({ params }: { params: { lobbyId: stri
   if (!clueData) {
      return <div className="text-center p-8">Generating your clue card... please wait.</div>
   }
-
-  const upiId = "your-upi-id@okhdfcbank"; // Replace with your actual UPI ID
-  const upiUrl = `upi://pay?pa=${upiId}&pn=Vellala%20Creations&am=100&cu=INR&tn=Support%20Ghost%20N%20Seek`;
-
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-4">
@@ -40,14 +38,7 @@ export default async function ClueCardPage({ params }: { params: { lobbyId: stri
         
         <div className="text-center mt-4">
             <p className="text-sm text-white/70">Enjoying Ghost N Seek?</p>
-            <div className="flex gap-2 mt-2">
-              <Link href="https://paypal.me/VellalaCreations" target="_blank" rel="noopener noreferrer">
-                <Button className="bg-gradient-to-r from-pink-500 to-rose-500 text-white rounded-full">Support via PayPal</Button>
-              </Link>
-              <Link href={upiUrl} target="_blank" rel="noopener noreferrer">
-                <Button className="bg-gradient-to-r from-blue-500 to-cyan-500 text-white rounded-full">Pay with UPI</Button>
-              </Link>
-            </div>
+            <LocalizedButtons context="support" />
         </div>
 
         <div className="mt-4">
