@@ -8,7 +8,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PaymentButton } from "@/components/payment-button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { BrainCircuit, Gamepad2 } from "lucide-react";
+import { BrainCircuit, Gamepad2, Share2 } from "lucide-react";
 import { GhostIcon } from "@/components/icons";
 import { Suspense } from "react";
 import { auth } from "firebase-admin";
@@ -50,6 +50,9 @@ async function ClueCardDisplay({ lobbyId }: { lobbyId: string }) {
         <>
             <ClueCard {...clueData} />
             <div className="mt-8 flex flex-col items-center gap-4 w-full max-w-lg">
+                <Button className="w-full bg-gradient-to-r from-primary to-secondary text-white rounded-full shadow-lg">
+                  <Share2 className="mr-2" /> Share Your Clue Card
+                </Button>
                 <Card className="w-full bg-black/30 border-purple-500/30">
                     <CardHeader>
                         <CardTitle className="font-headline text-2xl text-primary flex items-center gap-2">Unlock More</CardTitle>
