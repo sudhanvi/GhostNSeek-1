@@ -13,6 +13,8 @@ import CountdownTimer from "./countdown-timer";
 import { GhostIcon } from "../icons";
 import { PaymentButton } from "../payment-button";
 import { useToast } from "@/hooks/use-toast";
+import { auth } from "@/lib/firebase";
+import { useApp } from "../app-providers";
 
 interface ChatModalProps {
   lobbyId: string;
@@ -21,6 +23,7 @@ interface ChatModalProps {
 }
 
 export default function ChatModal({ lobbyId, currentUserId, onEndChat }: ChatModalProps) {
+  const { user } = useApp();
   const { lobby, messages, loading } = useLobby(lobbyId);
   const [message, setMessage] = useState("");
   const [isSending, setIsSending] = useState(false);
@@ -37,11 +40,18 @@ export default function ChatModal({ lobbyId, currentUserId, onEndChat }: ChatMod
     }
   }, [messages]);
 
+  useEffect(() => {
+    if (isPartnerConnected && inputRef.current) {
+      inputRef.current.focus();
+    }
+  }, [isPartnerConnected]);
+
   const handleSendMessage = async (e: FormEvent) => {
     e.preventDefault();
-    if (message.trim() && lobbyId && !isSending) {
+    if (message.trim() && lobbyId && !isSending && auth.currentUser) {
       setIsSending(true);
-      const result = await sendMessage(lobbyId, message);
+      const idToken = await auth.currentUser.getIdToken();
+      const result = await sendMessage(idToken, lobbyId, message);
       if (result.success) {
         setMessage("");
       } else if (result.reason === 'blocked') {

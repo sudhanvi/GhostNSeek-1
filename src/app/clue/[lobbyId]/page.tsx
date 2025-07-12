@@ -11,11 +11,19 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { BrainCircuit, Gamepad2, Share2 } from "lucide-react";
 import { GhostIcon } from "@/components/icons";
 import { Suspense } from "react";
+import { cookies } from "next/headers";
 
 async function ClueCardDisplay({ lobbyId }: { lobbyId: string }) {
     let clueData: ClueCardData | null = null;
+    const cookieStore = cookies();
+    const idToken = cookieStore.get('idToken')?.value;
+
+    if (!idToken) {
+        return <div className="text-center p-8 text-destructive">Error: Not authenticated. Please refresh the page.</div>;
+    }
+
     try {
-        clueData = await getClueCardData(lobbyId);
+        clueData = await getClueCardData(idToken, lobbyId);
     } catch (error) {
         console.error("Error getting clue card data:", error);
         if (error instanceof Error && error.message.includes("Authentication")) {

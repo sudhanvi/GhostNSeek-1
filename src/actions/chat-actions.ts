@@ -12,11 +12,8 @@ import { generateNftArt, GenerateNftArtInput, GenerateNftArtOutput } from "@/ai/
 import { moderateMessage } from "@/ai/flows/moderate-message";
 import { generateAudioMemory, GenerateAudioMemoryInput, GenerateAudioMemoryOutput } from "@/ai/flows/generate-audio-memory";
 import { auth } from "@/lib/firebase-admin";
-import { headers } from "next/headers";
 
-async function getUserIdFromToken(): Promise<string> {
-    const headersList = headers();
-    const idToken = headersList.get('Authorization')?.split('Bearer ')[1];
+async function getUserIdFromToken(idToken: string | undefined): Promise<string> {
     if (!idToken) {
         throw new Error("Authentication token not found.");
     }
@@ -30,8 +27,8 @@ async function getUserIdFromToken(): Promise<string> {
 }
 
 
-export async function findOrCreateLobby(): Promise<{ lobbyId: string }> {
-  const userId = await getUserIdFromToken();
+export async function findOrCreateLobby(idToken: string): Promise<{ lobbyId: string }> {
+  const userId = await getUserIdFromToken(idToken);
   const lobbiesRef = db.collection("lobbies");
 
   // A transaction-less approach that is more robust.
@@ -77,8 +74,8 @@ export async function findOrCreateLobby(): Promise<{ lobbyId: string }> {
 }
 
 
-export async function sendMessage(lobbyId: string, text: string) {
-  const userId = await getUserIdFromToken();
+export async function sendMessage(idToken: string, lobbyId: string, text: string) {
+  const userId = await getUserIdFromToken(idToken);
   if (!text.trim()) return;
 
   const isSafe = await moderateMessage({ message: text });
@@ -120,8 +117,8 @@ export type ClueCardData = GenerateClueCardContentOutput['participant1Clues'] & 
     isForParticipant1: boolean;
 };
 
-export async function getClueCardData(lobbyId: string): Promise<ClueCardData | null> {
-    const currentUserId = await getUserIdFromToken();
+export async function getClueCardData(idToken: string, lobbyId: string): Promise<ClueCardData | null> {
+    const currentUserId = await getUserIdFromToken(idToken);
     const lobbyRef = db.doc(`lobbies/${lobbyId}`);
     const lobbyDoc = await lobbyRef.get();
 
@@ -254,7 +251,8 @@ export async function getAndGenerateNftArt(lobbyId: string): Promise<GenerateNft
     return { ...nftArt, uniqueCode: cluesForArt.uniqueCode };
 }
 
-export async function getAndGenerateAudioMemory(lobbyId: string): Promise<GenerateAudioMemoryOutput | null> {
+export async function getAndGenerateAudioMemory(idToken: string, lobbyId: string): Promise<GenerateAudioMemoryOutput | null> {
+    await getUserIdFromToken(idToken); // Auth check
     const lobbyRef = db.doc(`lobbies/${lobbyId}`);
     const lobbyDoc = await lobbyRef.get();
 

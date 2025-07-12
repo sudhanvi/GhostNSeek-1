@@ -4,12 +4,20 @@ import { Button } from "@/components/ui/button";
 import { notFound } from "next/navigation";
 import { GhostIcon } from "@/components/icons";
 import { Album } from "lucide-react";
+import { cookies } from "next/headers";
 
 export default async function AudioMemoryPage({ params }: { params: { lobbyId: string } }) {
     const { lobbyId } = params;
+    const cookieStore = cookies();
+    const idToken = cookieStore.get('idToken')?.value;
+    
+    if (!idToken) {
+        return notFound();
+    }
+
     let audioData;
     try {
-        audioData = await getAndGenerateAudioMemory(lobbyId);
+        audioData = await getAndGenerateAudioMemory(idToken, lobbyId);
     } catch (error) {
         console.error(error);
         notFound();

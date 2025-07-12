@@ -11,6 +11,7 @@ import { Loader2, ShieldCheck } from "lucide-react";
 import { AdPlaceholder } from "@/components/ad-placeholder";
 import { GhostIcon } from "@/components/icons";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { auth } from "@/lib/firebase";
 
 export default function Home() {
   const { user, loading: appLoading } = useApp();
@@ -20,14 +21,15 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
 
   const handleStartChat = async () => {
-    if (!user) {
+    if (!user || !auth.currentUser) {
       setError("Not signed in. Please refresh.");
       return;
     }
     setIsFindingLobby(true);
     setError(null);
     try {
-      const { lobbyId: newLobbyId } = await findOrCreateLobby();
+      const idToken = await auth.currentUser.getIdToken();
+      const { lobbyId: newLobbyId } = await findOrCreateLobby(idToken);
       setLobbyId(newLobbyId);
     } catch (err) {
       console.error("Could not find or create a lobby, will keep trying:", err);
