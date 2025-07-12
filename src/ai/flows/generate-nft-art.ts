@@ -1,0 +1,59 @@
+'use server';
+/**
+ * @fileOverview Generates NFT art based on clue card content.
+ *
+ * - generateNftArt - A function that generates the NFT art.
+ * - GenerateNftArtInput - The input type for the generateNftArt function.
+ * - GenerateNftArtOutput - The return type for the generateNftArt function.
+ */
+
+import {ai} from '@/ai/genkit';
+import {z} from 'genkit';
+
+export const GenerateNftArtInputSchema = z.object({
+  tags: z.array(z.string()).describe('A list of tags from the clue card.'),
+  bulletPoints: z.array(z.string()).describe('A list of bullet points from the clue card.'),
+});
+export type GenerateNftArtInput = z.infer<typeof GenerateNftArtInputSchema>;
+
+export const GenerateNftArtOutputSchema = z.object({
+  imageUrl: z.string().describe('The data URI of the generated image.'),
+  uniqueCode: z.string().describe('The unique code associated with the clue card.'),
+});
+export type GenerateNftArtOutput = z.infer<typeof GenerateNftArtOutputSchema>;
+
+
+export async function generateNftArt(input: GenerateNftArtInput): Promise<Omit<GenerateNftArtOutput, 'uniqueCode'>> {
+  return generateNftArtFlow(input);
+}
+
+
+const generateNftArtFlow = ai.defineFlow(
+  {
+    name: 'generateNftArtFlow',
+    inputSchema: GenerateNftArtInputSchema,
+    outputSchema: z.object({ imageUrl: z.string() }),
+  },
+  async (input) => {
+    const {media} = await ai.generate({
+      model: 'googleai/gemini-2.0-flash-preview-image-generation',
+      prompt: `Generate an abstract, spooky, and ethereal piece of digital art in an NFT style. The art should be inspired by the following concepts:
+
+      Themes: ${input.tags.join(', ')}
+      
+      Evoke the feelings and moments described in these points:
+      - ${input.bulletPoints.join('\n- ')}
+      
+      The style should be mysterious, with glowing elements and a dark, atmospheric mood suitable for the "Ghost N Seek" app. Focus on digital abstract art.`,
+      config: {
+        responseModalities: ['IMAGE'],
+      },
+    });
+
+    if (!media.url) {
+      throw new Error('Image generation failed.');
+    }
+
+    return { imageUrl: media.url };
+  }
+);

@@ -33,7 +33,9 @@ export default async function ClueCardPage({ params }: { params: { lobbyId: stri
       <div className="mt-8 flex flex-col items-center gap-4 w-full max-w-lg">
         <div className="flex flex-col sm:flex-row gap-4 w-full">
             <Button className="bg-gradient-to-r from-primary to-secondary text-white rounded-full shadow-lg flex-1">Share Clue Card</Button>
-            <PaymentButton context="nft" />
+            <Link href={`/nft/${lobbyId}`} className="flex-1">
+              <PaymentButton context="nft" />
+            </Link>
         </div>
         
         <div className="text-center mt-4 p-4 rounded-lg bg-black/20 w-full">

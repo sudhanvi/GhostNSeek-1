@@ -8,6 +8,7 @@ import {
 } from "firebase-admin/firestore";
 import { revalidatePath } from "next/cache";
 import { generateClueCardContent, GenerateClueCardContentInput, GenerateClueCardContentOutput } from "@/ai/flows/generate-clue-card-content";
+import { generateNftArt, GenerateNftArtInput, GenerateNftArtOutput } from "@/ai/flows/generate-nft-art";
 
 export async function findOrCreateLobby(userId: string): Promise<{ lobbyId: string }> {
   const lobbiesRef = db.collection("lobbies");
@@ -152,4 +153,37 @@ export async function extendChat(lobbyId: string) {
         console.error("Failed to extend chat:", error);
         return { success: false };
     }
+}
+
+export async function getAndGenerateNftArt(lobbyId: string): Promise<GenerateNftArtOutput | null> {
+    const lobbyRef = db.doc(`lobbies/${lobbyId}`);
+    const lobbyDoc = await lobbyRef.get();
+
+    if (!lobbyDoc.exists) {
+        throw new Error("Lobby not found");
+    }
+
+    const lobbyData = lobbyDoc.data()!;
+    if (lobbyData.nftImageUrl) {
+        return { imageUrl: lobbyData.nftImageUrl, uniqueCode: lobbyData.clueData.uniqueCode };
+    }
+    
+    if (!lobbyData.clueData) {
+        // This should not happen if the user comes from the clue card page
+        await getClueCardData(lobbyId);
+    }
+    
+    const updatedLobbyDoc = await lobbyRef.get();
+    const updatedLobbyData = updatedLobbyDoc.data()!;
+
+    const aiInput: GenerateNftArtInput = {
+        tags: updatedLobbyData.clueData.tags,
+        bulletPoints: updatedLobbyData.clueData.bulletPoints,
+    };
+    
+    const nftArt = await generateNftArt(aiInput);
+
+    await lobbyRef.update({ nftImageUrl: nftArt.imageUrl });
+
+    return { ...nftArt, uniqueCode: updatedLobbyData.clueData.uniqueCode };
 }
