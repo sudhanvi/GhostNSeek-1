@@ -171,6 +171,7 @@ export default function CraftClueCardPage() {
                                 <PaymentButton
                                     context="nft" 
                                     className="w-full"
+                                    onPaymentInitiated={() => router.push(`/nft/${lobbyId}`)}
                                 />
                                  <Link href={`/nft/${lobbyId}`} className="w-full">
                                     <Button variant="outline" className="w-full">View Generated Art</Button>

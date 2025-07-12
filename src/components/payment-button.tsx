@@ -2,8 +2,7 @@
 "use client";
 
 import { useState } from 'react';
-import Link from 'next/link';
-import { Button, buttonVariants } from './ui/button';
+import { Button } from './ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu';
 import { ChevronDown, CreditCard, ShoppingCart, Heart } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -34,14 +33,14 @@ const paymentOptions: Record<string, Record<Currency, PaymentInfo>> = {
     extend: {
         USD: { label: '$0.69', url: `${paypalBaseUrl}/0.69USD` },
         EUR: { label: '€0.69', url: `${paypalBaseUrl}/0.69EUR` },
-        INR: { label: '₹20', url: `upi://pay?pa=${upiId}&pn=GhostNSeek&am=20&cu=INR&tn=Extend%20Chat`, amount: 20, description: 'Extend Chat' },
+        INR: { label: '₹20', url: `upi://pay?pa=${upiId}&pn=GhostNSeek&am=20&cu=INR&tn=Extend%20Chat`, amount: 20, description: 'Extend Chat for 3 mins' },
         GBP: { label: '£0.69', url: `${paypalBaseUrl}/0.69GBP` },
         AUD: { label: 'A$0.69', url: `${paypalBaseUrl}/0.69AUD` },
     },
     nft: {
         USD: { label: '$0.89', url: `${paypalBaseUrl}/0.89USD` },
         EUR: { label: '€0.89', url: `${paypalBaseUrl}/0.89EUR` },
-        INR: { label: '₹30', url: `upi://pay?pa=${upiId}&pn=GhostNSeek&am=30&cu=INR&tn=Generate%20NFT%20Art`, amount: 30, description: 'View Your NFT Art' },
+        INR: { label: '₹30', url: `upi://pay?pa=${upiId}&pn=GhostNSeek&am=30&cu=INR&tn=Generate%20Digital%20Echo`, amount: 30, description: 'View Your Digital Echo' },
         GBP: { label: '£0.89', url: `${paypalBaseUrl}/0.89GBP` },
         AUD: { label: 'A$0.89', url: `${paypalBaseUrl}/0.89AUD` },
     },
@@ -52,24 +51,25 @@ const contextConfig = {
         text: 'Support Developer',
         icon: Heart,
         variant: 'default',
-        className: 'bg-gradient-to-r from-pink-500 to-rose-500 text-white rounded-full'
+        className: 'bg-gradient-to-r from-pink-500 to-rose-500 text-white'
     },
     extend: {
-        text: 'Extend Chat',
+        text: 'Extend Chat (+3m)',
         icon: CreditCard,
         variant: 'default',
-        className: 'bg-gradient-to-r from-secondary to-pink-700 text-white rounded-full'
+        className: 'bg-gradient-to-r from-secondary to-pink-700 text-white'
     },
     nft: {
         text: 'Pay to View Art',
         icon: ShoppingCart,
-        variant: 'outline',
-        className: 'border-primary text-primary bg-transparent rounded-full hover:bg-primary hover:text-white'
+        variant: 'default',
+        className: 'bg-gradient-to-r from-primary to-purple-600 text-white'
     },
 };
 
-interface PaymentButtonProps extends React.ComponentPropsWithoutRef<'div'>, VariantProps<typeof buttonVariants> {
+interface PaymentButtonProps extends React.ComponentPropsWithoutRef<'div'> {
     context: 'support' | 'extend' | 'nft';
+    size?: 'default' | 'sm' | 'lg' | 'icon' | null;
     onPaymentInitiated?: () => void;
 }
 
@@ -96,13 +96,13 @@ export const PaymentButton = React.forwardRef<HTMLDivElement, PaymentButtonProps
     return (
         <>
             <div className={cn("flex w-full", className)} ref={ref} {...props}>
-                <Button size={size} className={cn(config.className, "rounded-r-none border-r-0 w-full")} onClick={handlePayment}>
+                <Button size={size || 'default'} className={cn(config.className, "rounded-r-none border-r-0 w-full")} onClick={handlePayment}>
                     <Icon className="mr-2" />
                     {config.text} ({paymentInfo.label})
                 </Button>
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <Button size={size} className={cn(config.className, "rounded-l-none px-2")}>
+                        <Button size={size || 'default'} className={cn(config.className, "rounded-l-none px-2")}>
                             <ChevronDown />
                         </Button>
                     </DropdownMenuTrigger>

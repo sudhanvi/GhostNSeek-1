@@ -20,9 +20,9 @@ export function UpiQrCodeDialog({ isOpen, setIsOpen, upiString, amount, descript
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogContent className="sm:max-w-md bg-white text-black">
                 <DialogHeader>
-                    <DialogTitle className="text-2xl text-center font-bold">Scan to Pay with UPI</DialogTitle>
+                    <DialogTitle className="text-2xl text-center font-bold">Scan to Pay with any UPI App</DialogTitle>
                     <DialogDescription className="text-center">
-                        {description}
+                        {description} (Works with GPay, PhonePe, Paytm, etc.)
                     </DialogDescription>
                 </DialogHeader>
                 <div className="flex flex-col items-center justify-center p-4 gap-4">
