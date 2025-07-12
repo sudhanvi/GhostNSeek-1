@@ -2,43 +2,34 @@
 
 import { db } from "@/lib/firebase-admin";
 import {
-  collection,
-  query,
-  where,
-  limit,
-  runTransaction,
-  doc,
-  addDoc,
-  getDocs,
-  Timestamp
+  Timestamp,
+  FieldValue
 } from "firebase-admin/firestore";
 import { revalidatePath } from "next/cache";
 import { generateClueCardContent, GenerateClueCardContentInput, GenerateClueCardContentOutput } from "@/ai/flows/generate-clue-card-content";
 
 export async function findOrCreateLobby(userId: string): Promise<{ lobbyId: string }> {
-  const lobbiesRef = collection(db, "lobbies");
+  const lobbiesRef = db.collection("lobbies");
 
   try {
-    const lobbyId = await runTransaction(db, async (transaction) => {
-      const q = query(
-        lobbiesRef,
-        where("status", "==", "waiting"),
-        where("participantCount", "==", 1),
-        limit(1)
-      );
+    const lobbyId = await db.runTransaction(async (transaction) => {
+      const q = lobbiesRef
+        .where("status", "==", "waiting")
+        .where("participantCount", "==", 1)
+        .limit(1);
       const waitingLobbiesSnapshot = await transaction.get(q);
 
       if (!waitingLobbiesSnapshot.empty) {
         const lobbyDoc = waitingLobbiesSnapshot.docs[0];
         transaction.update(lobbyDoc.ref, {
-          participantIds: [...lobbyDoc.data().participantIds, userId],
+          participantIds: FieldValue.arrayUnion(userId),
           participantCount: 2,
           status: "active",
           endsAt: Timestamp.fromMillis(Date.now() + 5 * 60 * 1000), // 5 minutes
         });
         return lobbyDoc.id;
       } else {
-        const newLobbyRef = doc(collection(db, "lobbies"));
+        const newLobbyRef = lobbiesRef.doc();
         transaction.set(newLobbyRef, {
           participantIds: [userId],
           participantCount: 1,
@@ -60,8 +51,8 @@ export async function findOrCreateLobby(userId: string): Promise<{ lobbyId: stri
 
 export async function sendMessage(lobbyId: string, userId: string, text: string) {
   if (!text.trim()) return;
-  const messagesRef = collection(db, `lobbies/${lobbyId}/messages`);
-  await addDoc(messagesRef, {
+  const messagesRef = db.collection(`lobbies/${lobbyId}/messages`);
+  await messagesRef.add({
     text,
     senderId: userId,
     createdAt: Timestamp.now(),
@@ -69,11 +60,11 @@ export async function sendMessage(lobbyId: string, userId: string, text: string)
 }
 
 export async function endChat(lobbyId: string) {
-    const lobbyRef = doc(db, `lobbies/${lobbyId}`);
+    const lobbyRef = db.doc(`lobbies/${lobbyId}`);
     try {
-        await runTransaction(db, async (transaction) => {
+        await db.runTransaction(async (transaction) => {
             const lobbyDoc = await transaction.get(lobbyRef);
-            if (lobbyDoc.exists() && lobbyDoc.data().status !== 'ended') {
+            if (lobbyDoc.exists && lobbyDoc.data()!.status !== 'ended') {
                 transaction.update(lobbyRef, { status: "ended" });
             }
         });
@@ -86,21 +77,21 @@ export async function endChat(lobbyId: string) {
 }
 
 export async function getClueCardData(lobbyId: string): Promise<GenerateClueCardContentOutput & { generatedAt: string } | null> {
-    const lobbyRef = doc(db, `lobbies/${lobbyId}`);
+    const lobbyRef = db.doc(`lobbies/${lobbyId}`);
     const lobbyDoc = await lobbyRef.get();
 
-    if (!lobbyDoc.exists()) {
+    if (!lobbyDoc.exists) {
         throw new Error("Lobby not found");
     }
 
-    const lobbyData = lobbyDoc.data();
+    const lobbyData = lobbyDoc.data()!;
     if (lobbyData.clueData) {
         return { ...lobbyData.clueData, generatedAt: (lobbyData.clueData.generatedAt.toDate()).toISOString() };
     }
     
-    const messagesRef = collection(db, `lobbies/${lobbyId}/messages`);
-    const messagesQuery = query(messagesRef, where('createdAt', '!=', null));
-    const messagesSnapshot = await getDocs(messagesQuery);
+    const messagesRef = db.collection(`lobbies/${lobbyId}/messages`);
+    const messagesQuery = messagesRef.orderBy('createdAt');
+    const messagesSnapshot = await messagesQuery.get();
 
     if (messagesSnapshot.empty) {
         const defaultClue = {
@@ -118,7 +109,6 @@ export async function getClueCardData(lobbyId: string): Promise<GenerateClueCard
     }
     
     const transcript: string[] = messagesSnapshot.docs
-        .sort((a, b) => a.data().createdAt.toMillis() - b.data().createdAt.toMillis())
         .map(doc => {
             const data = doc.data();
             return `${data.senderId.substring(0, 5)}: ${data.text}`;
