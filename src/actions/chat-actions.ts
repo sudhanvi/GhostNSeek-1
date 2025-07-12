@@ -209,8 +209,11 @@ export async function getLobbyData(lobbyId: string) {
     return serializeFirestoreData(lobbyDoc.data());
 }
 
-async function uploadImageToStorage(dataUrl: string, destination: string): Promise<string> {
-    const bucket = storage.bucket(process.env.FIREBASE_STORAGE_BUCKET);
+async function uploadImageToStorage(dataUrl: string, destination: string, bucketName: string): Promise<string> {
+    if (!bucketName) {
+        throw new Error("Storage bucket name must be provided.");
+    }
+    const bucket = storage.bucket(bucketName);
     // eslint-disable-next-line no-useless-escape
     const match = dataUrl.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
     if (!match) {
@@ -231,7 +234,7 @@ async function uploadImageToStorage(dataUrl: string, destination: string): Promi
 }
 
 
-export async function getAndGenerateNftArt(idToken: string, lobbyId: string): Promise<GenerateNftArtOutput> {
+export async function getAndGenerateNftArt(idToken: string, lobbyId: string, bucketName: string): Promise<GenerateNftArtOutput> {
     const userId = await getUserIdFromToken(idToken);
     const lobbyRef = db.doc(`lobbies/${lobbyId}`);
     const lobbyDoc = await lobbyRef.get();
@@ -261,7 +264,7 @@ export async function getAndGenerateNftArt(idToken: string, lobbyId: string): Pr
 
     // Upload image to Firebase Storage instead of saving base64 to Firestore
     const destinationPath = `nfts/${lobbyId}/${Date.now()}.png`;
-    const publicUrl = await uploadImageToStorage(nftArt.imageUrl, destinationPath);
+    const publicUrl = await uploadImageToStorage(nftArt.imageUrl, destinationPath, bucketName);
     
     await lobbyRef.update({ nftImageUrl: publicUrl });
     revalidatePath(`/craft/${lobbyId}`);
@@ -290,3 +293,5 @@ export async function getPublicLobbies() {
     
     return serializeFirestoreData(lobbies);
 }
+
+    

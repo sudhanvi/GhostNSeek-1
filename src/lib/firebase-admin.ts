@@ -1,3 +1,4 @@
+
 import admin from "firebase-admin";
 import { getFirestore } from "firebase-admin/firestore";
 import { getStorage } from 'firebase-admin/storage';
@@ -18,3 +19,5 @@ const db = getFirestore();
 const storage = getStorage();
 
 export { auth, db, storage };
+
+    
