@@ -36,7 +36,7 @@ export function UpiQrCodeDialog({ isOpen, setIsOpen, upiString, amount, descript
                     </div>
                 </div>
                  <DialogFooter>
-                    <Button onClick={() => setIsOpen(false)} className="w-full">Close</Button>
+                    <Button onClick={() => setIsOpen(false)} className="w-full bg-primary text-white hover:bg-primary/90">Done</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

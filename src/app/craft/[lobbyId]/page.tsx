@@ -1,9 +1,9 @@
 
 "use client";
 
-import { useRef, useState } from "react";
-import { useParams } from "next/navigation";
-import { getClueCardData, ClueCardData } from "@/actions/chat-actions";
+import { useRef, useState, useTransition, useEffect } from "react";
+import { useParams, useRouter } from "next/navigation";
+import { getClueCardData, ClueCardData, getAndGenerateNftArt, getLobbyData } from "@/actions/chat-actions";
 import { Button } from "@/components/ui/button";
 import { auth } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
@@ -20,20 +20,35 @@ export default function CraftClueCardPage() {
     const params = useParams();
     const lobbyId = params.lobbyId as string;
     const { toast } = useToast();
+    const router = useRouter();
 
-    const [isLoading, setIsLoading] = useState(false);
+    const [isLoadingClues, setIsLoadingClues] = useState(false);
+    const [isGeneratingNft, setIsGeneratingNft] = useState(false);
     const [isSharing, setIsSharing] = useState(false);
+    
     const [clueData, setClueData] = useState<{ p1Clues: ClueCardData, p2Clues: ClueCardData } | null>(null);
+    const [nftImageUrl, setNftImageUrl] = useState<string | null>(null);
+    
     const [error, setError] = useState<string | null>(null);
+    const [isPending, startTransition] = useTransition();
 
     const theirCardRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        // Check lobby data on load to see if NFT already exists
+        getLobbyData(lobbyId).then(data => {
+            if (data?.nftImageUrl) {
+                setNftImageUrl(data.nftImageUrl);
+            }
+        });
+    }, [lobbyId]);
 
     const handleGenerateClues = async () => {
         if (!auth.currentUser) {
             toast({ variant: "destructive", title: "Error", description: "You must be signed in to generate clues." });
             return;
         }
-        setIsLoading(true);
+        setIsLoadingClues(true);
         setError(null);
         try {
             const idToken = await auth.currentUser.getIdToken();
@@ -50,7 +65,29 @@ export default function CraftClueCardPage() {
             setError(errorMessage);
             toast({ variant: "destructive", title: "Generation Failed", description: errorMessage });
         } finally {
-            setIsLoading(false);
+            setIsLoadingClues(false);
+        }
+    };
+
+    const handleGenerateNft = async () => {
+        if (!auth.currentUser) {
+            toast({ variant: "destructive", title: "Error", description: "You must be signed in." });
+            return;
+        }
+        setIsGeneratingNft(true);
+        setError(null);
+        try {
+            const idToken = await auth.currentUser.getIdToken();
+            const result = await getAndGenerateNftArt(idToken, lobbyId);
+            setNftImageUrl(result.imageUrl);
+            toast({ title: "Art Generated!", description: "Your unique NFT art is ready for payment to view." });
+        } catch (err) {
+             console.error(err);
+            const errorMessage = err instanceof Error ? err.message : "An unknown error occurred.";
+            setError(errorMessage);
+            toast({ variant: "destructive", title: "Generation Failed", description: errorMessage });
+        } finally {
+            setIsGeneratingNft(false);
         }
     };
     
@@ -73,7 +110,6 @@ export default function CraftClueCardPage() {
                     files: [file],
                 });
             } else {
-                // Fallback for desktop or browsers that don't support sharing files
                 const link = document.createElement('a');
                 link.href = dataUrl;
                 link.download = `ghost-n-seek-card-${lobbyId}.png`;
@@ -105,8 +141,8 @@ export default function CraftClueCardPage() {
                         </CardHeader>
                         <CardContent>
                             <CardDescription>The best way to find your connection? We’ll analyze your chat and generate cards for both of you.</CardDescription>
-                            <Button onClick={handleGenerateClues} disabled={isLoading || !!clueData} className="w-full mt-4 bg-primary text-white">
-                                {isLoading && <Loader2 className="animate-spin mr-2" />}
+                            <Button onClick={handleGenerateClues} disabled={isLoadingClues || !!clueData} className="w-full mt-4 bg-primary text-white">
+                                {isLoadingClues && <Loader2 className="animate-spin mr-2" />}
                                 {clueData ? 'Generated!' : 'Generate Clue Cards'}
                             </Button>
                             {error && <p className="text-destructive text-sm mt-2">{error}</p>}
@@ -119,12 +155,25 @@ export default function CraftClueCardPage() {
                             <CardTitle className="font-headline text-2xl text-primary flex items-center gap-2"><Paintbrush /> 2. Go Premium</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
-                           <PaymentButton context="nft" className="w-full" />
-                           <Link href={`/nft/${lobbyId}`} className="block">
-                             <Button variant="outline" className="w-full">
-                                View Generated Art <ArrowRight className="ml-2 h-4 w-4" />
-                             </Button>
-                           </Link>
+                           {!nftImageUrl ? (
+                                <>
+                                <CardDescription>Generate a unique, AI-powered piece of art based on your conversation.</CardDescription>
+                                <Button onClick={handleGenerateNft} disabled={isGeneratingNft || !clueData} className="w-full">
+                                    {isGeneratingNft && <Loader2 className="animate-spin mr-2" />}
+                                    Generate NFT Art
+                                </Button>
+                                {!clueData && <p className="text-xs text-muted-foreground mt-1">You must generate clue cards first.</p>}
+                               </>
+                           ) : (
+                                <>
+                                <CardDescription>Your art is generated! Pay to view and unlock it forever.</CardDescription>
+                                <PaymentButton 
+                                    context="nft" 
+                                    className="w-full" 
+                                    onPaymentInitiated={() => router.push(`/nft/${lobbyId}`)}
+                                />
+                                </>
+                           )}
                         </CardContent>
                     </Card>
 
@@ -155,7 +204,6 @@ export default function CraftClueCardPage() {
                      <div>
                         <h2 className="text-2xl font-headline text-center mb-4 text-white">Your Card <span className="text-base font-body text-white/70">(What they might be looking for)</span></h2>
                         <ClueCard {...userCard} isPlaceholder={!userCard} />
-                         {userCard && <Button variant="outline" className="w-full mt-4 bg-transparent border-white/50 text-white/80">View Your Card</Button>}
                     </div>
                 </div>
             </div>

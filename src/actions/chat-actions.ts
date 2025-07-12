@@ -189,8 +189,15 @@ export async function extendChat(lobbyId: string) {
     }
 }
 
-export async function getAndGenerateNftArt(idToken: string, lobbyId: string): Promise<GenerateNftArtOutput | null> {
-    await getUserIdFromToken(idToken); // Auth check
+export async function getLobbyData(lobbyId: string) {
+    const lobbyDoc = await db.doc(`lobbies/${lobbyId}`).get();
+    if (!lobbyDoc.exists) return null;
+    return lobbyDoc.data();
+}
+
+
+export async function getAndGenerateNftArt(idToken: string, lobbyId: string): Promise<GenerateNftArtOutput> {
+    const userId = await getUserIdFromToken(idToken);
     const lobbyRef = db.doc(`lobbies/${lobbyId}`);
     const lobbyDoc = await lobbyRef.get();
 
@@ -207,7 +214,7 @@ export async function getAndGenerateNftArt(idToken: string, lobbyId: string): Pr
         throw new Error("Clue card data must be generated before creating NFT art.");
     }
     
-    const cluesForArt = lobbyData.clueData.participant1Clues; // Use P1's clues as a base for a unified art piece
+    const cluesForArt = lobbyData.clueData.participant1Clues;
 
     const aiInput: GenerateNftArtInput = {
         tags: cluesForArt.tags,
@@ -217,6 +224,8 @@ export async function getAndGenerateNftArt(idToken: string, lobbyId: string): Pr
     const nftArt = await generateNftArt(aiInput);
 
     await lobbyRef.update({ nftImageUrl: nftArt.imageUrl });
+    revalidatePath(`/craft/${lobbyId}`);
+    revalidatePath(`/nft/${lobbyId}`);
 
     return { ...nftArt, uniqueCode: cluesForArt.uniqueCode };
 }

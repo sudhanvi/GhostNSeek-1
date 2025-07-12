@@ -40,7 +40,7 @@ const paymentOptions: Record<string, Record<Currency, PaymentInfo>> = {
     nft: {
         USD: { label: '$0.89', url: `${paypalBaseUrl}/0.89USD` },
         EUR: { label: '€0.89', url: `${paypalBaseUrl}/0.89EUR` },
-        INR: { label: '₹30', url: `upi://pay?pa=${upiId}&pn=GhostNSeek&am=30&cu=INR&tn=Generate%20NFT%20Art`, amount: 30, description: 'Generate NFT Art' },
+        INR: { label: '₹30', url: `upi://pay?pa=${upiId}&pn=GhostNSeek&am=30&cu=INR&tn=Generate%20NFT%20Art`, amount: 30, description: 'View Your NFT Art' },
         GBP: { label: '£0.89', url: `${paypalBaseUrl}/0.89GBP` },
         AUD: { label: 'A$0.89', url: `${paypalBaseUrl}/0.89AUD` },
     },
@@ -60,7 +60,7 @@ const contextConfig = {
         className: 'bg-gradient-to-r from-secondary to-pink-700 text-white rounded-full'
     },
     nft: {
-        text: 'Generate NFT Art',
+        text: 'Pay to View Art',
         icon: ShoppingCart,
         variant: 'outline',
         className: 'border-primary text-primary bg-transparent rounded-full hover:bg-primary hover:text-white'
@@ -69,9 +69,10 @@ const contextConfig = {
 
 interface PaymentButtonProps extends VariantProps<typeof buttonVariants> {
     context: 'support' | 'extend' | 'nft';
+    onPaymentInitiated?: () => void;
 }
 
-export function PaymentButton({ context, size, className }: PaymentButtonProps) {
+export function PaymentButton({ context, size, className, onPaymentInitiated }: PaymentButtonProps) {
     const [selectedCurrency, setSelectedCurrency] = useState<Currency>('USD');
     const [isQrVisible, setIsQrVisible] = useState(false);
     const config = contextConfig[context];
@@ -84,6 +85,10 @@ export function PaymentButton({ context, size, className }: PaymentButtonProps) 
             setIsQrVisible(true);
         } else {
             window.open(paymentInfo.url, '_blank', 'noopener,noreferrer');
+        }
+        // Optimistically trigger the callback
+        if (onPaymentInitiated) {
+            onPaymentInitiated();
         }
     };
 
@@ -112,7 +117,13 @@ export function PaymentButton({ context, size, className }: PaymentButtonProps) 
             {selectedCurrency === 'INR' && (
                  <UpiQrCodeDialog 
                     isOpen={isQrVisible}
-                    setIsOpen={setIsQrVisible}
+                    setIsOpen={(isOpen) => {
+                        setIsQrVisible(isOpen);
+                        // If dialog is being closed, trigger the callback
+                        if (!isOpen && onPaymentInitiated) {
+                            onPaymentInitiated();
+                        }
+                    }}
                     upiString={paymentInfo.url}
                     amount={paymentInfo.amount}
                     description={paymentInfo.description}
