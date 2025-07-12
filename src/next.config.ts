@@ -24,7 +24,7 @@ const nextConfig: NextConfig = {
   },
   webpack(config) {
     config.experiments = { ...config.experiments, asyncWebAssembly: true };
-    config.externals = [...config.externals, 'node:process'];
+    config.externals = [...config.externals, 'node:process', 'node:stream'];
     return config;
   }
 };
