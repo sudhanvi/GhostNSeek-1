@@ -9,7 +9,7 @@ import { ChevronDown, CreditCard, ShoppingCart, Heart } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { VariantProps } from 'class-variance-authority';
 
-type Currency = 'USD' | 'EUR' | 'INR';
+type Currency = 'USD' | 'EUR' | 'INR' | 'GBP' | 'AUD';
 
 interface PaymentInfo {
     label: string;
@@ -21,19 +21,25 @@ const paypalBaseUrl = "https://paypal.me/VellalaCreations";
 
 const paymentOptions: Record<string, Record<Currency, PaymentInfo>> = {
     support: {
-        USD: { label: '$1.99', url: `${paypalBaseUrl}/1.99` },
-        EUR: { label: '€1.99', url: `${paypalBaseUrl}/1.99EUR` },
-        INR: { label: '₹50', url: `upi://pay?pa=${upiId}&pn=GhostNSeek&am=50&cu=INR&tn=Support%20Ghost%20N%20Seek` },
+        USD: { label: 'Choose Amount', url: paypalBaseUrl },
+        EUR: { label: 'Choose Amount', url: paypalBaseUrl },
+        INR: { label: 'Choose Amount', url: `upi://pay?pa=${upiId}&pn=GhostNSeek&cu=INR&tn=Support%20Ghost%20N%20Seek` },
+        GBP: { label: 'Choose Amount', url: paypalBaseUrl },
+        AUD: { label: 'Choose Amount', url: paypalBaseUrl },
     },
     extend: {
-        USD: { label: '$0.99', url: `${paypalBaseUrl}/0.99` },
-        EUR: { label: '€0.99', url: `${paypalBaseUrl}/0.99EUR` },
-        INR: { label: '₹30', url: `upi://pay?pa=${upiId}&pn=GhostNSeek&am=30&cu=INR&tn=Extend%20Chat` },
+        USD: { label: '$0.69', url: `${paypalBaseUrl}/0.69USD` },
+        EUR: { label: '€0.69', url: `${paypalBaseUrl}/0.69EUR` },
+        INR: { label: '₹20', url: `upi://pay?pa=${upiId}&pn=GhostNSeek&am=20&cu=INR&tn=Extend%20Chat` },
+        GBP: { label: '£0.69', url: `${paypalBaseUrl}/0.69GBP` },
+        AUD: { label: 'A$0.69', url: `${paypalBaseUrl}/0.69AUD` },
     },
     nft: {
-        USD: { label: '$4.99', url: `${paypalBaseUrl}/4.99` },
-        EUR: { label: '€4.99', url: `${paypalBaseUrl}/4.99EUR` },
-        INR: { label: '₹250', url: `upi://pay?pa=${upiId}&pn=GhostNSeek&am=250&cu=INR&tn=Generate%20NFT%20Art` },
+        USD: { label: '$0.89', url: `${paypalBaseUrl}/0.89USD` },
+        EUR: { label: '€0.89', url: `${paypalBaseUrl}/0.89EUR` },
+        INR: { label: '₹30', url: `upi://pay?pa=${upiId}&pn=GhostNSeek&am=30&cu=INR&tn=Generate%20NFT%20Art` },
+        GBP: { label: '£0.89', url: `${paypalBaseUrl}/0.89GBP` },
+        AUD: { label: 'A$0.89', url: `${paypalBaseUrl}/0.89AUD` },
     },
 };
 
@@ -56,12 +62,6 @@ const contextConfig = {
         variant: 'outline',
         className: 'border-primary text-primary bg-transparent rounded-full hover:bg-primary hover:text-white'
     },
-    audio: { // This is no longer used but we keep it to avoid breaking changes if it was used somewhere else unexpectedly.
-        text: 'Generate Audio Memory',
-        icon: CreditCard, // Placeholder
-        variant: 'default',
-        className: 'bg-gradient-to-r from-primary to-secondary text-white rounded-full'
-    }
 };
 
 interface PaymentButtonProps extends VariantProps<typeof buttonVariants> {
@@ -93,6 +93,8 @@ export function PaymentButton({ context, size, className }: PaymentButtonProps) 
                     <DropdownMenuItem onSelect={() => setSelectedCurrency('USD')}>USD ($)</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => setSelectedCurrency('EUR')}>EUR (€)</DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => setSelectedCurrency('INR')}>INR (₹)</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setSelectedCurrency('GBP')}>GBP (£)</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setSelectedCurrency('AUD')}>AUD (A$)</DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
         </div>
