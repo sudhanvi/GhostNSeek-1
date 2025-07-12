@@ -30,7 +30,7 @@ export async function findOrCreateLobby(userId: string): Promise<{ lobbyId: stri
               participantIds: FieldValue.arrayUnion(userId),
               participantCount: FieldValue.increment(1),
               status: "active",
-              endsAt: Timestamp.fromMillis(Date.now() + 5 * 60 * 1000), // 5 minutes from now
+              endsAt: Timestamp.fromMillis(Date.now() + 3 * 60 * 1000), // 3 minutes from now
           });
           revalidatePath("/");
           return { lobbyId: waitingLobby.id };

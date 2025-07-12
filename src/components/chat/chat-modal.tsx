@@ -53,7 +53,7 @@ export default function ChatModal({ lobbyId, currentUserId, onEndChat }: ChatMod
             {lobby?.endsAt && isPartnerConnected ? (
               <CountdownTimer expiryTimestamp={lobby.endsAt} onExpire={handleEndChat} />
             ) : (
-                <div className="flex items-center gap-2 font-code text-primary"><Timer className="w-4 h-4" /> 05:00</div>
+                <div className="flex items-center gap-2 font-code text-primary"><Timer className="w-4 h-4" /> 03:00</div>
             )}
             <div className="flex items-center gap-2">
                 <Button size="sm" className="bg-gradient-to-r from-primary to-purple-700 rounded-full text-xs" disabled>+3m</Button>

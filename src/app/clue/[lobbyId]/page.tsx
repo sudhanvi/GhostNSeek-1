@@ -19,6 +19,10 @@ export default async function ClueCardPage({ params }: { params: { lobbyId: stri
      return <div className="text-center p-8">Generating your clue card... please wait.</div>
   }
 
+  const upiId = "your-upi-id@okhdfcbank"; // Replace with your actual UPI ID
+  const upiUrl = `upi://pay?pa=${upiId}&pn=Vellala%20Creations&am=100&cu=INR&tn=Support%20Ghost%20N%20Seek`;
+
+
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-4">
       <div className="absolute top-4 w-full flex justify-center">
@@ -36,9 +40,14 @@ export default async function ClueCardPage({ params }: { params: { lobbyId: stri
         
         <div className="text-center mt-4">
             <p className="text-sm text-white/70">Enjoying Ghost N Seek?</p>
-            <Link href="https://paypal.me/VellalaCreations" target="_blank" rel="noopener noreferrer">
-              <Button className="mt-2 bg-gradient-to-r from-pink-500 to-rose-500 text-white rounded-full">Support Development</Button>
-            </Link>
+            <div className="flex gap-2 mt-2">
+              <Link href="https://paypal.me/VellalaCreations" target="_blank" rel="noopener noreferrer">
+                <Button className="bg-gradient-to-r from-pink-500 to-rose-500 text-white rounded-full">Support via PayPal</Button>
+              </Link>
+              <Link href={upiUrl} target="_blank" rel="noopener noreferrer">
+                <Button className="bg-gradient-to-r from-blue-500 to-cyan-500 text-white rounded-full">Pay with UPI</Button>
+              </Link>
+            </div>
         </div>
 
         <div className="mt-4">
