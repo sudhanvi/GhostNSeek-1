@@ -13,22 +13,26 @@ export async function findOrCreateLobby(userId: string): Promise<{ lobbyId: stri
 
   try {
     const lobbyId = await db.runTransaction(async (transaction) => {
+      // Find a waiting lobby that doesn't belong to the current user
       const q = lobbiesRef
         .where("status", "==", "waiting")
-        .where("participantCount", "==", 1)
+        .where("participantIds", "!=", [userId]) // Ensure we don't join our own lobby
         .limit(1);
+      
       const waitingLobbiesSnapshot = await transaction.get(q);
 
       if (!waitingLobbiesSnapshot.empty) {
         const lobbyDoc = waitingLobbiesSnapshot.docs[0];
+        // Join the existing lobby
         transaction.update(lobbyDoc.ref, {
           participantIds: FieldValue.arrayUnion(userId),
-          participantCount: 2,
+          participantCount: FieldValue.increment(1),
           status: "active",
-          endsAt: Timestamp.fromMillis(Date.now() + 5 * 60 * 1000), // 5 minutes
+          endsAt: Timestamp.fromMillis(Date.now() + 5 * 60 * 1000), // 5 minutes from now
         });
         return lobbyDoc.id;
       } else {
+        // No suitable lobby found, create a new one
         const newLobbyRef = lobbiesRef.doc();
         transaction.set(newLobbyRef, {
           participantIds: [userId],
