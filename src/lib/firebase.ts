@@ -1,3 +1,4 @@
+
 import { initializeApp, getApp, getApps } from "firebase/app";
 import { getAuth, signInAnonymously } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
@@ -11,8 +12,20 @@ const firebaseConfig = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 
-const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
-const auth = getAuth(app);
-const db = getFirestore(app);
+// Initialize Firebase only if the config is valid
+const app =
+  !getApps().length && firebaseConfig.projectId && firebaseConfig.apiKey
+    ? initializeApp(firebaseConfig)
+    : getApps().length
+      ? getApp()
+      : null;
+
+const auth = app ? getAuth(app) : null;
+const db = app ? getFirestore(app) : null;
+
+// Throw an error if Firebase is not configured, to make debugging easier.
+if (!app) {
+  throw new Error("Firebase has not been configured. Please check your .env file.");
+}
 
 export { app, auth, db, signInAnonymously };
