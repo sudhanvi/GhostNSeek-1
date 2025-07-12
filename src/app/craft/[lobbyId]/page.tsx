@@ -7,7 +7,7 @@ import { getClueCardData, ClueCardData } from "@/actions/chat-actions";
 import { Button } from "@/components/ui/button";
 import { auth } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Sparkles, Paintbrush, Heart, Share2, Download } from "lucide-react";
+import { Loader2, Sparkles, Paintbrush, Heart, Share2, Download, ArrowRight } from "lucide-react";
 import { ClueCard } from "@/components/clue/clue-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { AdPlaceholder } from "@/components/ad-placeholder";
@@ -119,7 +119,12 @@ export default function CraftClueCardPage() {
                             <CardTitle className="font-headline text-2xl text-primary flex items-center gap-2"><Paintbrush /> 2. Go Premium</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
-                           <Link href={`/nft/${lobbyId}`}><PaymentButton context="nft" className="w-full" /></Link>
+                           <PaymentButton context="nft" className="w-full" />
+                           <Link href={`/nft/${lobbyId}`} className="block">
+                             <Button variant="outline" className="w-full">
+                                View Generated Art <ArrowRight className="ml-2 h-4 w-4" />
+                             </Button>
+                           </Link>
                         </CardContent>
                     </Card>
 
