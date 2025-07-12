@@ -12,6 +12,7 @@ import { Loader2, Send, Timer, X } from "lucide-react";
 import CountdownTimer from "./countdown-timer";
 import { GhostIcon } from "../icons";
 import { PaymentButton } from "../payment-button";
+import { useToast } from "@/hooks/use-toast";
 
 interface ChatModalProps {
   lobbyId: string;
@@ -24,18 +25,29 @@ export default function ChatModal({ lobbyId, currentUserId, onEndChat }: ChatMod
   const [message, setMessage] = useState("");
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const isPartnerConnected = lobby?.status === 'active';
+  const { toast } = useToast();
 
   useEffect(() => {
-    if (scrollAreaRef.current) {
-      scrollAreaRef.current.scrollTop = scrollAreaRef.current.scrollHeight;
+    // We target the viewport div inside the ScrollArea component
+    const viewport = scrollAreaRef.current?.querySelector('div[data-radix-scroll-area-viewport]');
+    if (viewport) {
+      viewport.scrollTop = viewport.scrollHeight;
     }
   }, [messages]);
 
   const handleSendMessage = async (e: FormEvent) => {
     e.preventDefault();
     if (message.trim() && lobbyId && currentUserId) {
-      await sendMessage(lobbyId, currentUserId, message);
-      setMessage("");
+      const result = await sendMessage(lobbyId, currentUserId, message);
+      if (result.success) {
+        setMessage("");
+      } else if (result.reason === 'blocked') {
+        toast({
+          variant: "destructive",
+          title: "Message blocked",
+          description: "Your message was blocked by our content filter.",
+        })
+      }
     }
   };
 

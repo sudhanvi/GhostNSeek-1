@@ -9,6 +9,7 @@ import {
 import { revalidatePath } from "next/cache";
 import { generateClueCardContent, GenerateClueCardContentInput, GenerateClueCardContentOutput } from "@/ai/flows/generate-clue-card-content";
 import { generateNftArt, GenerateNftArtInput, GenerateNftArtOutput } from "@/ai/flows/generate-nft-art";
+import { moderateMessage } from "@/ai/flows/moderate-message";
 
 export async function findOrCreateLobby(userId: string): Promise<{ lobbyId: string }> {
   const lobbiesRef = db.collection("lobbies");
@@ -58,12 +59,22 @@ export async function findOrCreateLobby(userId: string): Promise<{ lobbyId: stri
 
 export async function sendMessage(lobbyId: string, userId: string, text: string) {
   if (!text.trim()) return;
+
+  const isSafe = await moderateMessage({ message: text });
+  if (!isSafe) {
+    // Optionally, you could return a specific error to the client
+    // For now, we just won't save the message.
+    console.log(`Message from ${userId} blocked by moderation.`);
+    return { success: false, reason: 'blocked' };
+  }
+
   const messagesRef = db.collection(`lobbies/${lobbyId}/messages`);
   await messagesRef.add({
     text,
     senderId: userId,
     createdAt: Timestamp.now(),
   });
+  return { success: true };
 }
 
 export async function endChat(lobbyId: string) {
