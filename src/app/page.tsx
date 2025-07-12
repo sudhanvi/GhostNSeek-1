@@ -6,11 +6,12 @@ import { Button } from "@/components/ui/button";
 import { findOrCreateLobby } from "@/actions/chat-actions";
 import { useApp } from "@/components/app-providers";
 import { useRouter } from "next/navigation";
-import { Loader2, ShieldCheck } from "lucide-react";
+import { Loader2, ShieldCheck, Library } from "lucide-react";
 import { AdPlaceholder } from "@/components/ad-placeholder";
 import { GhostIcon } from "@/components/icons";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { auth } from "@/lib/firebase";
+import Link from "next/link";
 
 export default function Home() {
   const { user, loading: appLoading } = useApp();
@@ -52,20 +53,28 @@ export default function Home() {
         <p className="mt-2 text-lg text-white/80 max-w-md">
           Connect with a random stranger. When the time is up, your conversation becomes a clue.
         </p>
-        <Button
-          onClick={handleStartChat}
-          disabled={isFindingLobby || appLoading}
-          className="mt-8 px-10 py-6 text-xl bg-gradient-to-r from-primary to-secondary text-white rounded-full shadow-lg hover:scale-105 transition-transform"
-        >
-          {isFindingLobby ? (
-            <>
-              <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-              Seeking a spirit...
-            </>
-          ) : (
-            "Start Chat"
-          )}
-        </Button>
+        <div className="flex flex-col sm:flex-row items-center gap-4 mt-8">
+            <Button
+              onClick={handleStartChat}
+              disabled={isFindingLobby || appLoading}
+              className="px-10 py-6 text-xl bg-gradient-to-r from-primary to-secondary text-white rounded-full shadow-lg hover:scale-105 transition-transform"
+            >
+              {isFindingLobby ? (
+                <>
+                  <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                  Seeking a spirit...
+                </>
+              ) : (
+                "Start Chat"
+              )}
+            </Button>
+            <Link href="/hall">
+                <Button variant="outline" className="px-10 py-6 text-xl rounded-full bg-black/20 border-primary text-white hover:bg-primary/20">
+                    <Library className="mr-2 h-5 w-5" />
+                    Hall of Echoes
+                </Button>
+            </Link>
+        </div>
         {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
       </div>
 
@@ -77,7 +86,7 @@ export default function Home() {
           <CardContent className="text-white/80 space-y-2">
               <p>1. <span className="font-bold">Stay Anonymous:</span> Do not share personal information like names, social media, or contact details.</p>
               <p>2. <span className="font-bold">Be Respectful:</span> No profanity, hate speech, or harassment. Our AI moderation is active.</p>
-              <p>3. <span className="font-bold">Find the Clues:</span> Pay attention to the conversation. The Clue Card at the end is your key to reconnecting.</p>
+              <p>3. <span className="font-bold">Find the Clues:</span> After chat, generate a Clue Card. Use it to find your partner in the Hall of Echoes.</p>
           </CardContent>
       </Card>
     </main>

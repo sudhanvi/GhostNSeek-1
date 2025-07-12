@@ -7,7 +7,7 @@ import { getClueCardData, ClueCardData, getAndGenerateNftArt, getLobbyData } fro
 import { Button } from "@/components/ui/button";
 import { auth } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Sparkles, Paintbrush, Heart, Share2, Download, ArrowRight } from "lucide-react";
+import { Loader2, Sparkles, Paintbrush, Heart, Share2, Download, Library } from "lucide-react";
 import { ClueCard } from "@/components/clue/clue-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { AdPlaceholder } from "@/components/ad-placeholder";
@@ -80,7 +80,7 @@ export default function CraftClueCardPage() {
             const idToken = await auth.currentUser.getIdToken();
             const result = await getAndGenerateNftArt(idToken, lobbyId);
             setNftImageUrl(result.imageUrl);
-            toast({ title: "Art Generated!", description: "Your unique Digital Echo is ready. Pay to view and unlock it forever." });
+            toast({ title: "Art Generated!", description: "Your unique Digital Echo is ready. You can now view it." });
         } catch (err) {
              console.error(err);
             const errorMessage = err instanceof Error ? err.message : "An unknown error occurred.";
@@ -130,7 +130,7 @@ export default function CraftClueCardPage() {
         <div className="min-h-screen container mx-auto p-4 md:p-8">
             <header className="text-center mb-8">
                 <h1 className="text-5xl md:text-7xl font-headline text-white drop-shadow-lg">Craft Your Connection</h1>
-                <p className="mt-2 text-lg text-white/80 max-w-2xl mx-auto">Generate clues from your chat and mint a unique memento of your conversation.</p>
+                <p className="mt-2 text-lg text-white/80 max-w-2xl mx-auto">The conversation is over. Now, the search begins. Generate clues and your unique Digital Echo.</p>
             </header>
             
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -140,13 +140,13 @@ export default function CraftClueCardPage() {
                             <CardTitle className="font-headline text-2xl text-primary flex items-center gap-2"><Sparkles /> 1. Generate Clues</CardTitle>
                         </CardHeader>
                         <CardContent>
-                            <CardDescription>Analyze your chat and generate clue cards. This is your key to finding your connection again.</CardDescription>
+                            <CardDescription>Analyze your chat and generate two clue cards: one for you, and one for them.</CardDescription>
                             <Button onClick={handleGenerateClues} disabled={isLoadingClues || !!clueData} className="w-full mt-4 bg-primary text-white">
                                 {isLoadingClues && <Loader2 className="animate-spin mr-2" />}
                                 {clueData ? 'Generated!' : 'Generate Clue Cards'}
                             </Button>
                             {error && <p className="text-destructive text-sm mt-2">{error}</p>}
-                            {clueData && <p className="text-green-400 text-sm mt-2">Success! Your cards are ready. You can now share their card or go premium.</p>}
+                            {clueData && <p className="text-green-400 text-sm mt-2">Success! Your cards are ready below.</p>}
                         </CardContent>
                     </Card>
 
@@ -157,7 +157,7 @@ export default function CraftClueCardPage() {
                         <CardContent className="space-y-4">
                            {!nftImageUrl ? (
                                 <>
-                                <CardDescription>Generate a unique, AI-powered piece of art based on your conversation—a true digital memento.</CardDescription>
+                                <CardDescription>Generate a unique, AI-powered piece of art based on your conversation—this is your claim ticket in the Hall of Echoes.</CardDescription>
                                 <Button onClick={handleGenerateNft} disabled={isGeneratingNft || !clueData} className="w-full">
                                     {isGeneratingNft && <Loader2 className="animate-spin mr-2" />}
                                     Generate Your Echo
@@ -166,12 +166,16 @@ export default function CraftClueCardPage() {
                                 </>
                            ) : (
                                 <>
-                                <CardDescription>Your art is generated! Pay to view and unlock it forever.</CardDescription>
+                                <CardDescription>Your art is generated! Pay a small fee to view it and use it to claim your connection in the Hall.</CardDescription>
+                                <div className="flex flex-col gap-2">
                                 <PaymentButton
                                     context="nft" 
                                     className="w-full"
-                                    onPaymentInitiated={() => router.push(`/nft/${lobbyId}`)}
                                 />
+                                 <Link href={`/nft/${lobbyId}`} className="w-full">
+                                    <Button variant="outline" className="w-full">View Generated Art</Button>
+                                 </Link>
+                                 </div>
                                 </>
                            )}
                         </CardContent>
@@ -192,24 +196,30 @@ export default function CraftClueCardPage() {
 
                 <div className="lg:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-8">
                     <div>
-                        <h2 className="text-2xl font-headline text-center mb-4 text-white">Their Card <span className="text-base font-body text-white/70">(Share this to find them!)</span></h2>
+                        <h2 className="text-2xl font-headline text-center mb-4 text-white">Their Card <span className="text-base font-body text-white/70">(Post this to be found!)</span></h2>
                         <ClueCard {...theirCard} isPlaceholder={!theirCard} ref={theirCardRef} />
                          {theirCard && (
                             <Button onClick={handleShare} disabled={isSharing} className="w-full mt-4 bg-gradient-to-r from-primary to-secondary text-white">
                                 {isSharing ? <Loader2 className="animate-spin mr-2" /> : (navigator.share ? <Share2 /> : <Download />)}
-                                {isSharing ? 'Preparing...' : (navigator.share ? 'Share Their Card' : 'Download Their Card')}
+                                {isSharing ? 'Preparing...' : (navigator.share ? 'Share Card' : 'Download Card')}
                             </Button>
                          )}
                     </div>
                      <div>
-                        <h2 className="text-2xl font-headline text-center mb-4 text-white">Your Card <span className="text-base font-body text-white/70">(What they might be looking for)</span></h2>
+                        <h2 className="text-2xl font-headline text-center mb-4 text-white">Your Card <span className="text-base font-body text-white/70">(Use this to find them!)</span></h2>
                         <ClueCard {...userCard} isPlaceholder={!userCard} />
                     </div>
                 </div>
             </div>
-            <div className="text-center mt-12">
+            <div className="text-center mt-12 flex items-center justify-center gap-4">
                  <Link href="/">
                     <Button variant="ghost" className="text-white/70 hover:text-white">Find Another Ghost</Button>
+                </Link>
+                <Link href="/hall">
+                    <Button variant="outline" className="text-white/90 hover:text-white bg-black/20">
+                        <Library className="mr-2"/>
+                        Go to the Hall of Echoes
+                    </Button>
                 </Link>
             </div>
         </div>

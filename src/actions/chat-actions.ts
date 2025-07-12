@@ -269,3 +269,24 @@ export async function getAndGenerateNftArt(idToken: string, lobbyId: string): Pr
 
     return { imageUrl: publicUrl, uniqueCode: nftArt.uniqueCode };
 }
+
+
+export async function getPublicLobbies() {
+    const lobbiesRef = db.collection("lobbies");
+    const snapshot = await lobbiesRef
+        .where('clueData', '!=', null)
+        .orderBy('clueData.generatedAt', 'desc')
+        .limit(20)
+        .get();
+
+    if (snapshot.empty) {
+        return [];
+    }
+    
+    const lobbies = snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+    }));
+    
+    return serializeFirestoreData(lobbies);
+}
