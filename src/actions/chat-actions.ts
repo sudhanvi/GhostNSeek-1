@@ -11,6 +11,7 @@ import { generateClueCardContent, GenerateClueCardContentInput, GenerateClueCard
 import { generateNftArt, GenerateNftArtInput, GenerateNftArtOutput } from "@/ai/flows/generate-nft-art";
 import { moderateMessage } from "@/ai/flows/moderate-message";
 import { generateAudioMemory, GenerateAudioMemoryInput, GenerateAudioMemoryOutput } from "@/ai/flows/generate-audio-memory";
+import { auth } from "@/lib/firebase-admin";
 
 export async function findOrCreateLobby(userId: string): Promise<{ lobbyId: string }> {
   const lobbiesRef = db.collection("lobbies");
@@ -95,7 +96,12 @@ export async function endChat(lobbyId: string) {
     }
 }
 
-export async function getClueCardData(lobbyId: string): Promise<GenerateClueCardContentOutput & { generatedAt: string } | null> {
+export type ClueCardData = GenerateClueCardContentOutput['participant1Clues'] & {
+    generatedAt: string;
+    isForParticipant1: boolean;
+};
+
+export async function getClueCardData(lobbyId: string, currentUserId: string): Promise<ClueCardData | null> {
     const lobbyRef = db.doc(`lobbies/${lobbyId}`);
     const lobbyDoc = await lobbyRef.get();
 
@@ -104,12 +110,20 @@ export async function getClueCardData(lobbyId: string): Promise<GenerateClueCard
     }
 
     const lobbyData = lobbyDoc.data()!;
+
+    // Determine if the current user is participant 1 or 2
+    const isParticipant1 = lobbyData.participantIds[0] === currentUserId;
+
     if (lobbyData.clueData) {
         const clueData = lobbyData.clueData;
         const generatedAt = clueData.generatedAt instanceof Timestamp
             ? clueData.generatedAt.toDate().toISOString()
             : new Date(clueData.generatedAt._seconds * 1000).toISOString();
-        return { ...clueData, generatedAt };
+        
+        // Return the correct set of clues for the current user
+        const userClues = isParticipant1 ? clueData.participant1Clues : clueData.participant2Clues;
+
+        return { ...userClues, generatedAt, isForParticipant1 };
     }
     
     const messagesRef = db.collection(`lobbies/${lobbyId}/messages`);
@@ -117,7 +131,7 @@ export async function getClueCardData(lobbyId: string): Promise<GenerateClueCard
     const messagesSnapshot = await messagesQuery.get();
 
     if (messagesSnapshot.empty) {
-        const defaultClue = {
+        const defaultClues = {
             uniqueCode: `#GH-${String(Math.floor(10000 + Math.random() * 90000))}`,
             tags: ["mystery", "silence", "ghosting"],
             bulletPoints: [
@@ -125,17 +139,23 @@ export async function getClueCardData(lobbyId: string): Promise<GenerateClueCard
                 "Two spirits passed in the digital night.",
                 "The silence itself is the clue.",
             ],
+        };
+        const defaultClueData = {
+            participant1Clues: defaultClues,
+            participant2Clues: defaultClues,
             generatedAt: Timestamp.now()
         };
-        await lobbyRef.update({ clueData: defaultClue });
-        return { ...defaultClue, generatedAt: (defaultClue.generatedAt.toDate()).toISOString() };
+
+        await lobbyRef.update({ clueData: defaultClueData });
+
+        return { ...defaultClues, generatedAt: (defaultClueData.generatedAt.toDate()).toISOString(), isForParticipant1 };
     }
     
-    const transcript: string[] = messagesSnapshot.docs
-        .map(doc => {
-            const data = doc.data();
-            return `${data.senderId.substring(0, 5)}: ${data.text}`;
-        });
+    const transcript = messagesSnapshot.docs.map(doc => {
+        const data = doc.data();
+        const speaker = data.senderId === lobbyData.participantIds[0] ? 'User 1' : 'User 2';
+        return `${speaker}: ${data.text}`;
+    });
 
     const aiInput: GenerateClueCardContentInput = { transcript };
     const clueData = await generateClueCardContent(aiInput);
@@ -151,7 +171,9 @@ export async function getClueCardData(lobbyId: string): Promise<GenerateClueCard
         ? finalClueData.generatedAt.toDate().toISOString()
         : new Date(finalClueData.generatedAt._seconds * 1000).toISOString();
 
-    return { ...finalClueData, generatedAt };
+    const userClues = isParticipant1 ? finalClueData.participant1Clues : finalClueData.participant2Clues;
+
+    return { ...userClues, generatedAt, isForParticipant1 };
 }
 
 export async function extendChat(lobbyId: string) {
@@ -190,27 +212,26 @@ export async function getAndGenerateNftArt(lobbyId: string): Promise<GenerateNft
 
     const lobbyData = lobbyDoc.data()!;
     if (lobbyData.nftImageUrl) {
-        return { imageUrl: lobbyData.nftImageUrl, uniqueCode: lobbyData.clueData.uniqueCode };
+        // This logic is tricky with two clue cards. We'll use P1's code for simplicity.
+        return { imageUrl: lobbyData.nftImageUrl, uniqueCode: lobbyData.clueData?.participant1Clues?.uniqueCode || "" };
     }
     
     if (!lobbyData.clueData) {
-        // This should not happen if the user comes from the clue card page
-        await getClueCardData(lobbyId);
+        throw new Error("Clue card data must be generated before creating NFT art.");
     }
     
-    const updatedLobbyDoc = await lobbyRef.get();
-    const updatedLobbyData = updatedLobbyDoc.data()!;
+    const cluesForArt = lobbyData.clueData.participant1Clues; // Use P1's clues as a base for a unified art piece
 
     const aiInput: GenerateNftArtInput = {
-        tags: updatedLobbyData.clueData.tags,
-        bulletPoints: updatedLobbyData.clueData.bulletPoints,
+        tags: cluesForArt.tags,
+        bulletPoints: cluesForArt.bulletPoints,
     };
     
     const nftArt = await generateNftArt(aiInput);
 
     await lobbyRef.update({ nftImageUrl: nftArt.imageUrl });
 
-    return { ...nftArt, uniqueCode: updatedLobbyData.clueData.uniqueCode };
+    return { ...nftArt, uniqueCode: cluesForArt.uniqueCode };
 }
 
 export async function getAndGenerateAudioMemory(lobbyId: string): Promise<GenerateAudioMemoryOutput | null> {

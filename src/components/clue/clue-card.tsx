@@ -5,15 +5,11 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Check } from "lucide-react";
 import { GhostIcon } from "../icons";
+import type { ClueCardData } from "@/actions/chat-actions";
 
-interface ClueCardProps {
-  uniqueCode: string;
-  tags: string[];
-  bulletPoints: string[];
-  generatedAt: string;
-}
 
-export function ClueCard({ uniqueCode, tags, bulletPoints, generatedAt }: ClueCardProps) {
+export function ClueCard(props: ClueCardData) {
+  const { uniqueCode, tags, bulletPoints, generatedAt } = props;
   const formattedDate = new Date(generatedAt).toLocaleString();
 
   return (
@@ -28,9 +24,12 @@ export function ClueCard({ uniqueCode, tags, bulletPoints, generatedAt }: ClueCa
            <div className="absolute -bottom-1/4 -left-1/4 w-1/2 h-1/2 bg-secondary/30 rounded-full blur-3xl animate-pulse animation-delay-400"></div>
 
           <CardHeader>
-            <div className="flex items-center gap-3 text-primary">
-                <GhostIcon className="w-10 h-10"/>
-                <span className="font-headline text-4xl tracking-wider">Clue Card</span>
+            <div className="flex items-center justify-between text-primary">
+                <div className="flex items-center gap-3">
+                    <GhostIcon className="w-10 h-10"/>
+                    <span className="font-headline text-4xl tracking-wider">Clue Card</span>
+                </div>
+                <div className="font-headline text-2xl text-white/80 animate-pulse">Find Me...</div>
             </div>
             <CardTitle className="font-code text-2xl text-secondary pt-2 tracking-widest">{uniqueCode}</CardTitle>
           </CardHeader>
