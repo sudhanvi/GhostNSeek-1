@@ -10,17 +10,17 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
+export type GenerateNftArtInput = z.infer<typeof GenerateNftArtInputSchema>;
 const GenerateNftArtInputSchema = z.object({
   tags: z.array(z.string()).describe('A list of tags from the clue card.'),
   bulletPoints: z.array(z.string()).describe('A list of bullet points from the clue card.'),
 });
-export type GenerateNftArtInput = z.infer<typeof GenerateNftArtInputSchema>;
 
+export type GenerateNftArtOutput = z.infer<typeof GenerateNftArtOutputSchema>;
 const GenerateNftArtOutputSchema = z.object({
   imageUrl: z.string().describe('The data URI of the generated image.'),
   uniqueCode: z.string().describe('The unique code associated with the clue card.'),
 });
-export type GenerateNftArtOutput = z.infer<typeof GenerateNftArtOutputSchema>;
 
 
 export async function generateNftArt(input: GenerateNftArtInput): Promise<Omit<GenerateNftArtOutput, 'uniqueCode'>> {
@@ -43,7 +43,7 @@ export async function generateNftArt(input: GenerateNftArtInput): Promise<Omit<G
         
         The style should be mysterious, with glowing elements and a dark, atmospheric mood suitable for the "Ghost N Seek" app. Focus on digital abstract art.`,
         config: {
-          responseModalities: ['IMAGE'],
+          responseModalities: ['TEXT', 'IMAGE'],
         },
       });
 
