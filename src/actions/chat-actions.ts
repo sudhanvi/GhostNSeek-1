@@ -210,7 +210,7 @@ export async function getLobbyData(lobbyId: string) {
 }
 
 async function uploadImageToStorage(dataUrl: string, destination: string): Promise<string> {
-    const bucket = storage.bucket();
+    const bucket = storage.bucket(process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET);
     // eslint-disable-next-line no-useless-escape
     const match = dataUrl.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
     if (!match) {
