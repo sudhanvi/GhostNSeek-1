@@ -1,3 +1,4 @@
+
 "use server";
 
 import { db } from "@/lib/firebase-admin";
@@ -11,53 +12,52 @@ import { generateClueCardContent, GenerateClueCardContentInput, GenerateClueCard
 export async function findOrCreateLobby(userId: string): Promise<{ lobbyId: string }> {
   const lobbiesRef = db.collection("lobbies");
 
-  try {
-    const lobbyId = await db.runTransaction(async (transaction) => {
-      // Find a waiting lobby with exactly one participant.
-      const q = lobbiesRef
-        .where("status", "==", "waiting")
-        .where("participantCount", "==", 1)
-        .limit(1);
-      
-      const waitingLobbiesSnapshot = await transaction.get(q);
-      
-      // Since we can't use a "not-in" query on the creator's ID, 
-      // we fetch one document and then check if it's from a different user.
-      const suitableLobbyDoc = waitingLobbiesSnapshot.docs.find(doc => {
-          const data = doc.data();
-          // Ensure participantIds exists and the first participant is not the current user
-          return data.participantIds && data.participantIds.length > 0 && data.participantIds[0] !== userId;
-      });
+  for (let i = 0; i < 3; i++) { // Add retry logic for robustness
+      try {
+          const q = lobbiesRef
+              .where("status", "==", "waiting")
+              .where("participantCount", "==", 1)
+              .where("participantIds", "!=", [userId]) // Prevent joining own lobby
+              .limit(1);
+          
+          const waitingLobbiesSnapshot = await q.get();
 
-      if (suitableLobbyDoc) {
-        // Join the existing lobby
-        transaction.update(suitableLobbyDoc.ref, {
-          participantIds: FieldValue.arrayUnion(userId),
-          participantCount: FieldValue.increment(1),
-          status: "active",
-          endsAt: Timestamp.fromMillis(Date.now() + 5 * 60 * 1000), // 5 minutes from now
-        });
-        return suitableLobbyDoc.id;
-      } else {
-        // No suitable lobby found, create a new one
-        const newLobbyRef = lobbiesRef.doc();
-        transaction.set(newLobbyRef, {
-          participantIds: [userId],
-          participantCount: 1,
-          status: "waiting",
-          createdAt: Timestamp.now(),
-          endsAt: null,
-        });
-        return newLobbyRef.id;
+          if (!waitingLobbiesSnapshot.empty) {
+              const lobbyDoc = waitingLobbiesSnapshot.docs[0];
+              // Try to join the lobby
+              await lobbyDoc.ref.update({
+                  participantIds: FieldValue.arrayUnion(userId),
+                  participantCount: FieldValue.increment(1),
+                  status: "active",
+                  endsAt: Timestamp.fromMillis(Date.now() + 5 * 60 * 1000), // 5 minutes from now
+              });
+              revalidatePath("/");
+              return { lobbyId: lobbyDoc.id };
+          } else {
+              // No suitable lobby found, create a new one
+              const newLobbyRef = lobbiesRef.doc();
+              await newLobbyRef.set({
+                  participantIds: [userId],
+                  participantCount: 1,
+                  status: "waiting",
+                  createdAt: Timestamp.now(),
+                  endsAt: null,
+              });
+              revalidatePath("/");
+              return { lobbyId: newLobbyRef.id };
+          }
+      } catch (error) {
+          // If a race condition occurs (e.g., trying to update a lobby that was just deleted or joined),
+          // the loop will retry.
+          console.warn(`Attempt ${i + 1} failed, retrying...`, error);
+          if (i === 2) {
+             console.error("Failed to find or create lobby after multiple attempts.", error);
+             throw new Error("Failed to find or create lobby.");
+          }
       }
-    });
-
-    revalidatePath("/");
-    return { lobbyId };
-  } catch (error) {
-    console.error("Transaction failed: ", error);
-    throw new Error("Failed to find or create lobby.");
   }
+  // This should not be reached
+  throw new Error("Failed to find or create lobby.");
 }
 
 export async function sendMessage(lobbyId: string, userId: string, text: string) {
