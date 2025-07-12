@@ -2,6 +2,8 @@
 import { getLobbyData } from "@/actions/chat-actions";
 import { GhostIcon } from "@/components/icons";
 import Image from "next/image";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 
 export default async function NftPage({ params }: { params: { lobbyId: string } }) {
     const { lobbyId } = params;
@@ -29,6 +31,9 @@ export default async function NftPage({ params }: { params: { lobbyId: string } 
                 <GhostIcon className="w-24 h-24 animate-pulse text-primary" />
                 <h1 className="mt-4 text-4xl font-headline text-white">Digital Spirit Not Found</h1>
                 <p className="text-white/70">The art for this lobby has not been generated or payment has not been completed.</p>
+                <Link href={`/craft/${lobbyId}`} className="mt-4">
+                  <Button variant="outline">Back to Crafting</Button>
+                </Link>
             </div>
         )
     }
@@ -50,8 +55,11 @@ export default async function NftPage({ params }: { params: { lobbyId: string } 
             </div>
              <div className="mt-8 flex gap-4">
                 <a href={nftData.imageUrl} download={`ghost-n-seek-art-${nftData.uniqueCode}.png`}>
-                    <button className="bg-gradient-to-r from-primary to-secondary text-white rounded-full shadow-lg px-6 py-2">Download</button>
+                    <Button className="bg-gradient-to-r from-primary to-secondary text-white rounded-full shadow-lg px-6 py-2">Download</Button>
                 </a>
+                <Link href={`/craft/${lobbyId}`}>
+                  <Button variant="outline" className="rounded-full">Back to Crafting</Button>
+                </Link>
             </div>
         </div>
     );

@@ -1,7 +1,7 @@
 
 "use server";
 
-import { db } from "@/lib/firebase-admin";
+import { db, storage } from "@/lib/firebase-admin";
 import {
   Timestamp,
   FieldValue
@@ -25,6 +25,24 @@ async function getUserIdFromToken(idToken: string | undefined): Promise<string> 
     }
 }
 
+// Helper to convert Firestore Timestamps to serializable strings
+function serializeFirestoreData(data: any): any {
+    if (!data) return data;
+    if (Array.isArray(data)) {
+        return data.map(serializeFirestoreData);
+    }
+    if (typeof data === 'object' && data !== null) {
+        if (data instanceof Timestamp) {
+            return data.toDate().toISOString();
+        }
+        const newObj: { [key: string]: any } = {};
+        for (const key in data) {
+            newObj[key] = serializeFirestoreData(data[key]);
+        }
+        return newObj;
+    }
+    return data;
+}
 
 export async function findOrCreateLobby(idToken: string): Promise<{ lobbyId: string }> {
   const userId = await getUserIdFromToken(idToken);
@@ -121,14 +139,10 @@ export async function getClueCardData(idToken: string, lobbyId: string): Promise
     const isParticipant1 = lobbyData.participantIds[0] === currentUserId;
 
     if (lobbyData.clueData) {
-        const clueData = lobbyData.clueData;
-        const generatedAt = clueData.generatedAt instanceof Timestamp
-            ? clueData.generatedAt.toDate().toISOString()
-            : new Date(clueData.generatedAt._seconds * 1000).toISOString();
-        
+        const serializedClueData = serializeFirestoreData(lobbyData.clueData);
         return {
-            p1Clues: { ...clueData.participant1Clues, generatedAt, isForParticipant1: isParticipant1 },
-            p2Clues: { ...clueData.participant2Clues, generatedAt, isForParticipant1: !isParticipant1 }
+            p1Clues: { ...serializedClueData.participant1Clues, generatedAt: serializedClueData.generatedAt, isForParticipant1: isParticipant1 },
+            p2Clues: { ...serializedClueData.participant2Clues, generatedAt: serializedClueData.generatedAt, isForParticipant1: !isParticipant1 }
         };
     }
     
@@ -156,11 +170,11 @@ export async function getClueCardData(idToken: string, lobbyId: string): Promise
 
     await lobbyRef.update({ clueData: finalClueData });
 
-    const generatedAt = finalClueData.generatedAt.toDate().toISOString();
-
+    const serializedFinalData = serializeFirestoreData(finalClueData);
+    
     return {
-        p1Clues: { ...finalClueData.participant1Clues, generatedAt, isForParticipant1: isParticipant1 },
-        p2Clues: { ...finalClueData.participant2Clues, generatedAt, isForParticipant1: !isParticipant1 }
+        p1Clues: { ...serializedFinalData.participant1Clues, generatedAt: serializedFinalData.generatedAt, isForParticipant1: isParticipant1 },
+        p2Clues: { ...serializedFinalData.participant2Clues, generatedAt: serializedFinalData.generatedAt, isForParticipant1: !isParticipant1 }
     };
 }
 
@@ -192,7 +206,28 @@ export async function extendChat(lobbyId: string) {
 export async function getLobbyData(lobbyId: string) {
     const lobbyDoc = await db.doc(`lobbies/${lobbyId}`).get();
     if (!lobbyDoc.exists) return null;
-    return lobbyDoc.data();
+    return serializeFirestoreData(lobbyDoc.data());
+}
+
+async function uploadImageToStorage(dataUrl: string, destination: string): Promise<string> {
+    const bucket = storage.bucket();
+    // eslint-disable-next-line no-useless-escape
+    const match = dataUrl.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
+    if (!match) {
+        throw new Error('Invalid data URL.');
+    }
+
+    const [_, mimeType, base64Data] = match;
+    const buffer = Buffer.from(base64Data, 'base64');
+    const file = bucket.file(destination);
+
+    await file.save(buffer, {
+        metadata: { contentType: mimeType },
+    });
+
+    // Make the file public and get its URL
+    await file.makePublic();
+    return file.publicUrl();
 }
 
 
@@ -223,9 +258,13 @@ export async function getAndGenerateNftArt(idToken: string, lobbyId: string): Pr
     
     const nftArt = await generateNftArt(aiInput);
 
-    await lobbyRef.update({ nftImageUrl: nftArt.imageUrl });
+    // Upload image to Firebase Storage instead of saving base64 to Firestore
+    const destinationPath = `nfts/${lobbyId}/${Date.now()}.png`;
+    const publicUrl = await uploadImageToStorage(nftArt.imageUrl, destinationPath);
+    
+    await lobbyRef.update({ nftImageUrl: publicUrl });
     revalidatePath(`/craft/${lobbyId}`);
     revalidatePath(`/nft/${lobbyId}`);
 
-    return { ...nftArt, uniqueCode: cluesForArt.uniqueCode };
+    return { imageUrl: publicUrl, uniqueCode: cluesForArt.uniqueCode };
 }
