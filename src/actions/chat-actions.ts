@@ -254,6 +254,7 @@ export async function getAndGenerateNftArt(idToken: string, lobbyId: string): Pr
     const aiInput: GenerateNftArtInput = {
         tags: cluesForArt.tags,
         bulletPoints: cluesForArt.bulletPoints,
+        uniqueCode: cluesForArt.uniqueCode,
     };
     
     const nftArt = await generateNftArt(aiInput);
@@ -266,5 +267,5 @@ export async function getAndGenerateNftArt(idToken: string, lobbyId: string): Pr
     revalidatePath(`/craft/${lobbyId}`);
     revalidatePath(`/nft/${lobbyId}`);
 
-    return { imageUrl: publicUrl, uniqueCode: cluesForArt.uniqueCode };
+    return { imageUrl: publicUrl, uniqueCode: nftArt.uniqueCode };
 }

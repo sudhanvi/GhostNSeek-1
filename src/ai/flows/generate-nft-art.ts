@@ -15,6 +15,7 @@ export type GenerateNftArtInput = z.infer<typeof GenerateNftArtInputSchema>;
 const GenerateNftArtInputSchema = z.object({
   tags: z.array(z.string()).describe('A list of tags from the clue card.'),
   bulletPoints: z.array(z.string()).describe('A list of bullet points from the clue card.'),
+  uniqueCode: z.string().describe('The unique code from the clue card, e.g., #GH-12345'),
 });
 
 export type GenerateNftArtOutput = z.infer<typeof GenerateNftArtOutputSchema>;
@@ -24,8 +25,9 @@ const GenerateNftArtOutputSchema = z.object({
 });
 
 
-export async function generateNftArt(input: GenerateNftArtInput): Promise<Omit<GenerateNftArtOutput, 'uniqueCode'>> {
-  return generateNftArtFlow(input);
+export async function generateNftArt(input: GenerateNftArtInput): Promise<GenerateNftArtOutput> {
+  const result = await generateNftArtFlow(input);
+  return { ...result, uniqueCode: input.uniqueCode };
 }
 
 const generateNftArtFlow = ai.defineFlow(
@@ -43,6 +45,8 @@ const generateNftArtFlow = ai.defineFlow(
       
       Evoke the feelings and moments described in these points:
       - ${input.bulletPoints.join('\n- ')}
+
+      Crucially, you must artistically and legibly incorporate the following unique code into the artwork itself: ${input.uniqueCode}. It should look like part of the art, perhaps etched, glowing, or integrated into the abstract design.
       
       The style should be mysterious, with glowing elements and a dark, atmospheric mood suitable for the "Ghost N Seek" app. Focus on digital abstract art.`,
       config: {

@@ -80,7 +80,7 @@ export default function CraftClueCardPage() {
             const idToken = await auth.currentUser.getIdToken();
             const result = await getAndGenerateNftArt(idToken, lobbyId);
             setNftImageUrl(result.imageUrl);
-            toast({ title: "Art Generated!", description: "Your unique NFT art is ready for payment to view." });
+            toast({ title: "Art Generated!", description: "Your unique Digital Echo is ready. Pay to view and unlock it forever." });
         } catch (err) {
              console.error(err);
             const errorMessage = err instanceof Error ? err.message : "An unknown error occurred.";
@@ -129,50 +129,49 @@ export default function CraftClueCardPage() {
     return (
         <div className="min-h-screen container mx-auto p-4 md:p-8">
             <header className="text-center mb-8">
-                <h1 className="text-5xl md:text-7xl font-headline text-white drop-shadow-lg">Craft Your Clue Card</h1>
-                <p className="mt-2 text-lg text-white/80 max-w-2xl mx-auto">Generate clues from your chat to see if you can find each other again!</p>
+                <h1 className="text-5xl md:text-7xl font-headline text-white drop-shadow-lg">Craft Your Connection</h1>
+                <p className="mt-2 text-lg text-white/80 max-w-2xl mx-auto">Generate clues from your chat and mint a unique memento of your conversation.</p>
             </header>
             
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                 <div className="lg:col-span-1 space-y-6">
                     <Card className="bg-black/30 border-purple-500/30">
                         <CardHeader>
-                            <CardTitle className="font-headline text-2xl text-primary flex items-center gap-2"><Sparkles /> 1. Generate Your Clues</CardTitle>
+                            <CardTitle className="font-headline text-2xl text-primary flex items-center gap-2"><Sparkles /> 1. Generate Clues</CardTitle>
                         </CardHeader>
                         <CardContent>
-                            <CardDescription>The best way to find your connection? We’ll analyze your chat and generate cards for both of you.</CardDescription>
+                            <CardDescription>Analyze your chat and generate clue cards. This is your key to finding your connection again.</CardDescription>
                             <Button onClick={handleGenerateClues} disabled={isLoadingClues || !!clueData} className="w-full mt-4 bg-primary text-white">
                                 {isLoadingClues && <Loader2 className="animate-spin mr-2" />}
                                 {clueData ? 'Generated!' : 'Generate Clue Cards'}
                             </Button>
                             {error && <p className="text-destructive text-sm mt-2">{error}</p>}
-                            {clueData && <p className="text-green-400 text-sm mt-2">Success! Your cards are ready on the right. You can now share their card.</p>}
+                            {clueData && <p className="text-green-400 text-sm mt-2">Success! Your cards are ready. You can now share their card or go premium.</p>}
                         </CardContent>
                     </Card>
 
                     <Card className="bg-black/30 border-purple-500/30">
                         <CardHeader>
-                            <CardTitle className="font-headline text-2xl text-primary flex items-center gap-2"><Paintbrush /> 2. Go Premium</CardTitle>
+                            <CardTitle className="font-headline text-2xl text-primary flex items-center gap-2"><Paintbrush /> 2. Mint Your Digital Echo</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
                            {!nftImageUrl ? (
                                 <>
-                                <CardDescription>Generate a unique, AI-powered piece of art based on your conversation.</CardDescription>
+                                <CardDescription>Generate a unique, AI-powered piece of art based on your conversation—a true digital memento.</CardDescription>
                                 <Button onClick={handleGenerateNft} disabled={isGeneratingNft || !clueData} className="w-full">
                                     {isGeneratingNft && <Loader2 className="animate-spin mr-2" />}
-                                    Generate NFT Art
+                                    Generate Your Echo
                                 </Button>
                                 {!clueData && <p className="text-xs text-muted-foreground mt-1">You must generate clue cards first.</p>}
                                 </>
                            ) : (
                                 <>
                                 <CardDescription>Your art is generated! Pay to view and unlock it forever.</CardDescription>
-                                <Link href={`/nft/${lobbyId}`} passHref>
-                                    <PaymentButton
-                                        context="nft" 
-                                        className="w-full"
-                                    />
-                                </Link>
+                                <PaymentButton
+                                    context="nft" 
+                                    className="w-full"
+                                    onPaymentInitiated={() => router.push(`/nft/${lobbyId}`)}
+                                />
                                 </>
                            )}
                         </CardContent>
