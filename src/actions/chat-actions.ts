@@ -21,10 +21,12 @@ export async function findOrCreateLobby(userId: string): Promise<{ lobbyId: stri
       
       const waitingLobbiesSnapshot = await transaction.get(q);
       
-      // Filter out lobbies created by the current user after fetching
+      // Since we can't use a "not-in" query on the creator's ID, 
+      // we fetch one document and then check if it's from a different user.
       const suitableLobbyDoc = waitingLobbiesSnapshot.docs.find(doc => {
           const data = doc.data();
-          return data.participantIds && data.participantIds[0] !== userId;
+          // Ensure participantIds exists and the first participant is not the current user
+          return data.participantIds && data.participantIds.length > 0 && data.participantIds[0] !== userId;
       });
 
       if (suitableLobbyDoc) {
