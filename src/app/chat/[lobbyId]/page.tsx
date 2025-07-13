@@ -5,7 +5,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useApp } from "@/components/app-providers";
 import { useLobby, Message } from "@/hooks/use-lobby";
-import { sendMessage, endChat as endChatAction } from "@/actions/chat-actions";
+import { sendMessage, endChat as endChatAction, extendChat } from "@/actions/chat-actions";
 import { auth } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import { Loader2, Send, Timer, X } from "lucide-react";
 import CountdownTimer from "@/components/chat/countdown-timer";
 import { GhostIcon } from "@/components/icons";
 import { PaymentButton } from "@/components/payment-button";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 function ChatMessage({ message, isCurrentUser }: { message: Message, isCurrentUser: boolean }) {
   return (
@@ -35,6 +36,8 @@ export default function ChatPage() {
     const { lobby, messages, loading } = useLobby(lobbyId);
     const [message, setMessage] = useState("");
     const [isSending, setIsSending] = useState(false);
+    const [isExtendPromptOpen, setIsExtendPromptOpen] = useState(false);
+
     const scrollAreaRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
     const { toast } = useToast();
@@ -54,6 +57,11 @@ export default function ChatPage() {
             inputRef.current.focus();
         }
     }, [isPartnerConnected]);
+    
+    const handleEndChat = async () => {
+        await endChatAction(lobbyId);
+        router.push(`/craft/${lobbyId}`);
+    };
 
     const handleSendMessage = async (e: FormEvent) => {
         e.preventDefault();
@@ -84,18 +92,23 @@ export default function ChatPage() {
             });
         } finally {
             setIsSending(false);
-            // THIS IS THE FIX: Defer the focus call to the next animation frame.
-            // This ensures all state updates have rendered before we try to focus.
             requestAnimationFrame(() => {
                 inputRef.current?.focus();
             });
         }
     };
 
-    const handleEndChat = async () => {
-        await endChatAction(lobbyId);
-        router.push(`/craft/${lobbyId}`);
+    const handleExtendChat = async () => {
+      try {
+        await extendChat(lobbyId);
+        setIsExtendPromptOpen(false);
+        toast({ title: "Success!", description: "Chat extended by 3 minutes."});
+      } catch (error) {
+        console.error("Failed to extend chat", error);
+        toast({ variant: "destructive", title: "Error", description: "Could not extend chat." });
+      }
     };
+
 
     if (loading || !currentUserId) {
         return (
@@ -108,6 +121,21 @@ export default function ChatPage() {
     
     return (
         <div className="min-h-screen flex flex-col items-center justify-center p-4 bg-background">
+            <AlertDialog open={isExtendPromptOpen} onOpenChange={setIsExtendPromptOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                    <AlertDialogTitle>Time is running out!</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        Would you like to extend the chat for another 3 minutes?
+                    </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter className="gap-2 sm:gap-0">
+                        <Button variant="destructive" onClick={handleEndChat}>End Now</Button>
+                        <PaymentButton context="extend" onPaymentSuccess={handleExtendChat} />
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
             <div className="w-full max-w-2xl h-[90vh] flex flex-col bg-black/70 backdrop-blur-sm border-purple-500/50 text-white rounded-xl shadow-2xl shadow-purple-900/50">
                 <header className="flex-shrink-0 p-3 border-b border-white/20">
                     <h1 className="text-xl font-headline text-center mb-2">
@@ -115,14 +143,15 @@ export default function ChatPage() {
                     </h1>
                     <div className="flex items-center justify-between">
                         {lobby?.endsAt && isPartnerConnected ? (
-                            <CountdownTimer expiryTimestamp={lobby.endsAt} onExpire={handleEndChat} />
+                            <CountdownTimer 
+                                expiryTimestamp={lobby.endsAt} 
+                                onExpire={handleEndChat} 
+                                onPromptExtend={() => setIsExtendPromptOpen(true)}
+                            />
                         ) : (
                             <div className="flex items-center gap-2 font-code text-primary"><Timer className="w-4 h-4" /> 03:00</div>
                         )}
-                        <div className="flex items-center gap-2">
-                            <PaymentButton context="extend" size="sm" />
-                            <Button size="sm" variant="destructive" className="rounded-full text-xs" onClick={handleEndChat}><X className="w-4 h-4 mr-1" /> End Chat</Button>
-                        </div>
+                        <Button size="sm" variant="destructive" className="rounded-full text-xs" onClick={handleEndChat}><X className="w-4 h-4 mr-1" /> End Chat</Button>
                     </div>
                 </header>
                 
