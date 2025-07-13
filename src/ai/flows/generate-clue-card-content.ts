@@ -47,9 +47,10 @@ For each set of clues, you MUST:
 2.  Extract 3-5 single-word tags about the OTHER person. Focus on personality, strong interests, or the vibe they gave off.
 3.  Write 3-5 bullet points that are specific, memorable clues about the OTHER person.
     - These should sound like natural observations, not robotic facts. For example, instead of "They are from Sweden," write "Hails from the land of Vikings and IKEA." Instead of "They play guitar," write "Strums a six-string in their free time."
-    - CRITICAL: Do NOT start bullets with "They are," "They like," etc. Be creative. Do not mention "User 1" or "User 2" in the output. The clues are from an omniscient game master.
+    - **IMPORTANT EXCEPTION**: If a user mentions their profession (e.g., "I'm a game developer," "I am a teacher"), you MUST state it directly. For example: "Works as a game developer" or "Is a teacher." Do not make these poetic.
+    - CRITICAL: Do NOT start bullets with "They are," "They like," etc., unless stating a profession. Be creative for non-profession clues. Do not mention "User 1" or "User 2" in the output. The clues are from an omniscient game master.
 
-**Example:** If User 2 mentioned they love "dystopian sci-fi novels" and "learning to bake sourdough," good clues for User 1's card might be "Gets lost in futuristic, gloomy worlds" and "Mastering the art of levain and crust."
+**Example:** If User 2 mentioned they love "dystopian sci-fi novels" and "I work as a chef," good clues for User 1's card might be "Gets lost in futuristic, gloomy worlds" and "Works as a chef."
 
 Do NOT mix information. User 1's card is a profile of User 2, and User 2's card is a profile of User 1.
 
