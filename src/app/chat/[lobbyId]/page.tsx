@@ -5,7 +5,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useApp } from "@/components/app-providers";
 import { useLobby, Message } from "@/hooks/use-lobby";
-import { sendMessage, endChat as endChatAction, extendChat } from "@/actions/chat-actions";
+import { sendMessage, endChat as endChatAction } from "@/actions/chat-actions";
 import { auth } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,7 @@ import { Loader2, Send, Timer, X } from "lucide-react";
 import CountdownTimer from "@/components/chat/countdown-timer";
 import { GhostIcon } from "@/components/icons";
 import { PaymentButton } from "@/components/payment-button";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 function ChatMessage({ message, isCurrentUser }: { message: Message, isCurrentUser: boolean }) {
   return (
