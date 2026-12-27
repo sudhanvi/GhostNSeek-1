@@ -58,38 +58,88 @@ function participantClues(clueData: any, participantIndex: number) {
 export async function findOrCreateLobby(idToken: string): Promise<{ lobbyId: string }> {
   const userId = await getUserIdFromToken(idToken);
   const lobbies = db.collection("lobbies");
+  const userSessionRef = db.doc(`userSessions/${userId}`);
   const lobbyId = await db.runTransaction(async (tx) => {
-    // Reuse a live lobby for this user so refreshes or duplicate clicks do not
-    // create parallel waiting rooms or strand an active session.
-    const mine = await tx.get(lobbies.where("participantIds", "array-contains", userId).limit(10));
-    const existing = mine.docs.find((doc) => ["waiting", "active"].includes(doc.data().status));
-    if (existing) return existing.id;
+    const now = Date.now();
+    const staleWaitingBefore = now - 10 * 60 * 1000;
+    const sessionSnap = await tx.get(userSessionRef);
+    const linkedLobbyId = sessionSnap.data()?.activeLobbyId;
+    let linkedLobbySnap: FirebaseFirestore.DocumentSnapshot | null = null;
 
+    if (typeof linkedLobbyId === "string" && LOBBY_ID_PATTERN.test(linkedLobbyId)) {
+      linkedLobbySnap = await tx.get(lobbies.doc(linkedLobbyId));
+      const linked = linkedLobbySnap.data();
+      const liveActive = linked?.status === "active" &&
+        linked.endsAt instanceof Timestamp && linked.endsAt.toMillis() > now;
+      const liveWaiting = linked?.status === "waiting" &&
+        linked.createdAt instanceof Timestamp && linked.createdAt.toMillis() > staleWaitingBefore;
+      if (linkedLobbySnap.exists && (liveActive || liveWaiting)) return linkedLobbyId;
+    }
+
+    // Backfill the pointer for lobbies created before this session index existed.
+    const mine = await tx.get(lobbies.where("participantIds", "array-contains", userId).limit(10));
+    const existing = mine.docs.find((doc) => {
+      const data = doc.data();
+      return (data.status === "active" && data.endsAt instanceof Timestamp && data.endsAt.toMillis() > now) ||
+        (data.status === "waiting" && data.createdAt instanceof Timestamp && data.createdAt.toMillis() > staleWaitingBefore);
+    });
+    if (existing) {
+      tx.set(userSessionRef, { activeLobbyId: existing.id, updatedAt: Timestamp.now() }, { merge: true });
+      return existing.id;
+    }
+
+    // Restrict the matchmaking scan to fresh waiting rooms; stale rooms cannot
+    // consume the first page and prevent users from being matched.
     const waiting = await tx.get(
-      lobbies.where("status", "==", "waiting").where("participantCount", "==", 1).limit(20)
+      lobbies
+        .where("status", "==", "waiting")
+        .where("participantCount", "==", 1)
+        .where("createdAt", ">", Timestamp.fromMillis(staleWaitingBefore))
+        .orderBy("createdAt", "asc")
+        .limit(20)
     );
-    const own = waiting.docs.find((doc) => doc.data().participantIds?.[0] === userId);
-    if (own) return own.id;
-    const candidate = waiting.docs
-      .filter((doc) => {
-        const data = doc.data();
-        return data.participantIds?.length === 1 && data.participantIds[0] !== userId &&
-          data.createdAt instanceof Timestamp && data.createdAt.toMillis() > Date.now() - 10 * 60 * 1000;
-      })
-      .sort((a, b) => a.data().createdAt.toMillis() - b.data().createdAt.toMillis())[0];
+    const candidate = waiting.docs.find((doc) => {
+      const data = doc.data();
+      return data.participantIds?.length === 1 && data.participantIds[0] !== userId;
+    });
+
+    // Close any expired session referenced by this user before assigning a new one.
+    if (linkedLobbySnap?.exists) {
+      const stale = linkedLobbySnap.data();
+      if (stale?.status === "active" || stale?.status === "waiting") {
+        tx.update(linkedLobbySnap.ref, {
+          status: "ended",
+          endedAt: Timestamp.now(),
+          endedReason: "expired"
+        });
+      }
+    }
+
+    const newEndsAt = Timestamp.fromMillis(now + CHAT_MS);
     if (candidate) {
       tx.update(candidate.ref, {
-        participantIds: FieldValue.arrayUnion(userId), participantCount: 2, status: "active",
-        endsAt: Timestamp.fromMillis(Date.now() + CHAT_MS), activatedAt: Timestamp.now(), extensions: 0
+        participantIds: FieldValue.arrayUnion(userId),
+        participantCount: 2,
+        status: "active",
+        endsAt: newEndsAt,
+        activatedAt: Timestamp.now(),
+        extensions: 0
       });
+      tx.set(userSessionRef, { activeLobbyId: candidate.id, updatedAt: Timestamp.now() }, { merge: true });
       return candidate.id;
     }
-    const ref = lobbies.doc();
-    tx.create(ref, {
-      participantIds: [userId], participantCount: 1, status: "waiting",
-      createdAt: Timestamp.now(), endsAt: null, extensions: 0
+
+    const newLobbyRef = lobbies.doc();
+    tx.create(newLobbyRef, {
+      participantIds: [userId],
+      participantCount: 1,
+      status: "waiting",
+      createdAt: Timestamp.now(),
+      endsAt: null,
+      extensions: 0
     });
-    return ref.id;
+    tx.set(userSessionRef, { activeLobbyId: newLobbyRef.id, updatedAt: Timestamp.now() }, { merge: true });
+    return newLobbyRef.id;
   });
   return { lobbyId };
 }
@@ -109,7 +159,7 @@ export async function sendMessage(idToken: string, lobbyId: string, inputText: s
     const rate = await tx.get(rateRef);
     const count = rate.exists ? Number(rate.data()?.count ?? 0) : 0;
     if (count >= MAX_MESSAGES_PER_MINUTE) return false;
-    tx.set(rateRef, { count: count + 1, updatedAt: Timestamp.now() }, { merge: true });
+    tx.set(rateRef, { count: count + 1, updatedAt: Timestamp.now(), expireAt: Timestamp.fromMillis((bucket + 2) * 60_000) }, { merge: true });
     return true;
   });
   if (!allowed) return { success: false, reason: "rate_limited" as const };
@@ -122,7 +172,7 @@ export async function sendMessage(idToken: string, lobbyId: string, inputText: s
       throw new Error("This chat has ended.");
     }
     const messageRef = ref.collection("messages").doc();
-    tx.create(messageRef, { text, senderId: userId, createdAt: Timestamp.now() });
+    tx.create(messageRef, { text, senderId: userId, createdAt: Timestamp.now(), expireAt: Timestamp.fromMillis(Date.now() + 7 * 24 * 60 * 60 * 1000) });
   });
   return { success: true };
 }
@@ -151,7 +201,7 @@ export async function getClueCardData(idToken: string, lobbyId: string): Promise
   if (participantIndex < 0 || data.participantIds.length !== 2) throw new Error("Both participants are required.");
   let clueData = data.clueData;
   if (!clueData) {
-    const messages = await ref.collection("messages").orderBy("createdAt", "asc").limit(200).get();
+    const messages = await ref.collection("messages").orderBy("createdAt", "asc").limit(100).get();
     if (messages.empty) throw new Error("There are no messages to generate clues from.");
     const transcript = messages.docs.map((doc) => {
       const message = doc.data();
