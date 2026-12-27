@@ -16,18 +16,6 @@ const AppContext = createContext<AppContextType>({
   loading: true,
 });
 
-// Helper to set a cookie
-function setCookie(name: string, value: string, days: number) {
-    if (typeof document === 'undefined') return;
-    let expires = "";
-    if (days) {
-        const date = new Date();
-        date.setTime(date.getTime() + (days*24*60*60*1000));
-        expires = "; expires=" + date.toUTCString();
-    }
-    document.cookie = name + "=" + (value || "")  + expires + "; path=/";
-}
-
 export function AppProviders({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
@@ -39,12 +27,9 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
         return;
     }
 
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       if (currentUser) {
         setUser(currentUser);
-        // Get the ID token and set it as a cookie for server-side auth
-        const token = await currentUser.getIdToken();
-        setCookie("idToken", token, 1);
         setLoading(false);
       } else {
         signInAnonymously(auth).catch((error) => {
@@ -54,18 +39,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       }
     });
 
-    // Refresh the token cookie periodically
-    const tokenRefreshInterval = setInterval(async () => {
-        if (auth.currentUser) {
-            const token = await auth.currentUser.getIdToken(true);
-            setCookie('idToken', token, 1);
-        }
-    }, 10 * 60 * 1000); // every 10 minutes
-
-    return () => {
-        unsubscribe();
-        clearInterval(tokenRefreshInterval);
-    };
+    return unsubscribe;
   }, []);
   
   if (loading) {
