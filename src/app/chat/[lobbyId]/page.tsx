@@ -14,7 +14,6 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Loader2, Send, Timer, X } from "lucide-react";
 import CountdownTimer from "@/components/chat/countdown-timer";
 import { GhostIcon } from "@/components/icons";
-import { PaymentButton } from "@/components/payment-button";
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 function ChatMessage({ message, isCurrentUser }: { message: Message, isCurrentUser: boolean }) {
@@ -110,17 +109,6 @@ export default function ChatPage() {
         }
     };
 
-    const handleExtendChat = async () => {
-      // The existing payment handoff is not a verified payment signal.
-      // Do not extend the chat until a provider webhook grants an entitlement.
-      toast({
-        variant: "destructive",
-        title: "Payment verification unavailable",
-        description: "Chat extensions are disabled until server-side payment verification is configured.",
-      });
-      setIsExtendPromptOpen(false);
-    };
-
 
     if (loading || !currentUserId) {
         return (
@@ -138,12 +126,12 @@ export default function ChatPage() {
                     <AlertDialogHeader>
                     <AlertDialogTitle>Time is running out!</AlertDialogTitle>
                     <AlertDialogDescription>
-                        Would you like to extend the chat for another 3 minutes?
+                        Paid chat extensions are temporarily unavailable while payment verification is being integrated.
                     </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter className="gap-2 sm:gap-0">
-                        <Button variant="destructive" onClick={handleEndChat}>End Now</Button>
-                        <PaymentButton context="extend" onPaymentSuccess={handleExtendChat} />
+                        <Button variant="destructive" onClick={handleEndChat}>End Chat</Button>
+                        <Button variant="outline" onClick={() => setIsExtendPromptOpen(false)}>Close</Button>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
