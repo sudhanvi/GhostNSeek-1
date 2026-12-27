@@ -1,7 +1,6 @@
 import { db, storage, auth } from "@/lib/firebase-admin";
 import { Timestamp, FieldValue } from "firebase-admin/firestore";
 import { revalidatePath } from "next/cache";
-import { randomInt } from "node:crypto";
 import { generateClueCardContent, GenerateClueCardContentInput, GenerateClueCardContentOutput } from "@/ai/flows/generate-clue-card-content";
 import { generateNftArt, GenerateNftArtInput, GenerateNftArtOutput } from "@/ai/flows/generate-nft-art";
 import { moderateMessage } from "@/ai/flows/moderate-message";
@@ -175,14 +174,12 @@ export async function getClueCardData(idToken: string, lobbyId: string): Promise
 // and idempotent entitlement record must be added before paid extensions are enabled.
 export async function extendChat(idToken: string, lobbyId: string) {
   const { userId, ref } = await requireParticipant(idToken, lobbyId);
-  const success = await db.runTransaction(async (tx) => {
-    const snap = await tx.get(ref);
-    const data = snap.data();
-    if (!data || !data.participantIds.includes(userId) || data.status !== "active" || !(data.endsAt instanceof Timestamp) || data.endsAt.toMillis() <= Date.now() || (data.extensions ?? 0) >= MAX_EXTENSIONS) return false;
-    tx.update(ref, { endsAt: Timestamp.fromMillis(data.endsAt.toMillis() + CHAT_MS), extensions: (data.extensions ?? 0) + 1, lastExtendedBy: userId });
-    return true;
-  });
-  return { success };
+  // This action is intentionally disabled until a payment-provider webhook
+  // verifies a transaction and creates an idempotent entitlement for this user.
+  // Never accept payment confirmation from the browser or a QR-dialog callback.
+  void userId;
+  void ref;
+  return { success: false, message: "Payment verification is not configured." };
 }
 
 export async function getLobbyData(lobbyId: string) {
@@ -201,8 +198,9 @@ async function uploadImageToStorage(dataUrl: string, destination: string): Promi
   if (buffer.length > 8 * 1024 * 1024) throw new Error("Generated image exceeds the 8 MB limit.");
   const bucket = storage.bucket(bucketName);
   const file = bucket.file(destination);
-  await file.save(buffer, { resumable: false, metadata: { contentType: `image/${match[1]}`, cacheControl: "private, max-age=3600", metadata: { firebaseStorageDownloadTokens: randomInt(1, 2 ** 31).toString(16) } } });
-  return `gs://${bucketName}/${destination}`;
+  await file.save(buffer, { resumable: false, metadata: { contentType: `image/${match[1]}`, cacheControl: "private, max-age=300" } });
+  const [signedUrl] = await file.getSignedUrl({ action: "read", expires: Date.now() + 15 * 60 * 1000 });
+  return signedUrl;
 }
 
 export async function getAndGenerateNftArt(idToken: string, lobbyId: string): Promise<GenerateNftArtOutput> {
