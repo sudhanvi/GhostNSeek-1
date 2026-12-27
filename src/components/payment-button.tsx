@@ -2,11 +2,10 @@
 "use client";
 
 import { useState } from 'react';
-import { Button, buttonVariants } from './ui/button';
+import { Button } from './ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu';
 import { ChevronDown, CreditCard, ShoppingCart, Heart } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { VariantProps } from 'class-variance-authority';
 import { UpiQrCodeDialog } from './upi-qrcode-dialog';
 import React from 'react';
 
@@ -70,12 +69,11 @@ const contextConfig = {
 interface PaymentButtonProps extends Omit<React.ComponentPropsWithoutRef<typeof Button>, 'context'> {
     context: 'support' | 'extend' | 'nft';
     size?: 'default' | 'sm' | 'lg' | 'icon' | null;
-    onPaymentSuccess?: () => void;
 }
 
 
 export const PaymentButton = React.forwardRef<HTMLDivElement, PaymentButtonProps>(
-    ({ context, size, className, onPaymentSuccess, ...props }, ref) => {
+    ({ context, size, className, ...props }, ref) => {
     const [selectedCurrency, setSelectedCurrency] = useState<Currency>('USD');
     const [isQrVisible, setIsQrVisible] = useState(false);
     const config = contextConfig[context];
@@ -92,9 +90,9 @@ export const PaymentButton = React.forwardRef<HTMLDivElement, PaymentButtonProps
         }
     };
     
-    const handleQrClose = (paid: boolean) => {
+    const handleQrClose = (_paid: boolean) => {
       setIsQrVisible(false);
-      // The QR dialog can be dismissed by anyone; never treat this callback as proof of payment.
+      // Closing the dialog does not prove payment.
     }
 
     return (
