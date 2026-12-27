@@ -44,7 +44,7 @@ async function requireParticipant(idToken: string, lobbyId: string) {
   const ref = db.doc(`lobbies/${lobbyId}`);
   const snap = await ref.get();
   const data = snap.data();
-  if (!data || !Array.isArray(data.participantIds) || !data.participantIds.includes(userId)) {
+  if (!data || !Array.isArray(data.participantIds) || data.participantIds.length > 2 || !data.participantIds.includes(userId)) {
     throw new Error("Lobby not found.");
   }
   return { userId, ref, data };
@@ -62,15 +62,17 @@ export async function findOrCreateLobby(idToken: string): Promise<{ lobbyId: str
   const lobbies = db.collection("lobbies");
   const lobbyId = await db.runTransaction(async (tx) => {
     const waiting = await tx.get(
-      lobbies.where("status", "==", "waiting").where("participantCount", "==", 1).orderBy("createdAt", "asc").limit(10)
+      lobbies.where("status", "==", "waiting").where("participantCount", "==", 1).limit(20)
     );
     const own = waiting.docs.find((doc) => doc.data().participantIds?.[0] === userId);
     if (own) return own.id;
-    const candidate = waiting.docs.find((doc) => {
-      const data = doc.data();
-      return data.participantIds?.length === 1 && data.participantIds[0] !== userId &&
-        data.createdAt instanceof Timestamp && data.createdAt.toMillis() > Date.now() - 10 * 60 * 1000;
-    });
+    const candidate = waiting.docs
+      .filter((doc) => {
+        const data = doc.data();
+        return data.participantIds?.length === 1 && data.participantIds[0] !== userId &&
+          data.createdAt instanceof Timestamp && data.createdAt.toMillis() > Date.now() - 10 * 60 * 1000;
+      })
+      .sort((a, b) => a.data().createdAt.toMillis() - b.data().createdAt.toMillis())[0];
     if (candidate) {
       tx.update(candidate.ref, {
         participantIds: FieldValue.arrayUnion(userId), participantCount: 2, status: "active",
@@ -176,7 +178,7 @@ export async function extendChat(idToken: string, lobbyId: string) {
   const success = await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     const data = snap.data();
-    if (!data || data.status !== "active" || !(data.endsAt instanceof Timestamp) || data.extensions >= MAX_EXTENSIONS) return false;
+    if (!data || !data.participantIds.includes(userId) || data.status !== "active" || !(data.endsAt instanceof Timestamp) || data.endsAt.toMillis() <= Date.now() || (data.extensions ?? 0) >= MAX_EXTENSIONS) return false;
     tx.update(ref, { endsAt: Timestamp.fromMillis(data.endsAt.toMillis() + CHAT_MS), extensions: (data.extensions ?? 0) + 1, lastExtendedBy: userId });
     return true;
   });
