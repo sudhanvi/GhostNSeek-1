@@ -2,7 +2,7 @@
 
 Ghost N Seek is an anonymous, time-boxed chat experience. Two participants are matched, chat for a short session, and can generate private AI-written clue cards based on their conversation. Participants can optionally create an AI-generated digital artwork.
 
-> **Deployment status:** This repository requires Firebase, Gemini and payment configuration before it can be deployed safely. Paid extensions are intentionally not considered verified until a payment webhook is implemented.
+> **Deployment status:** This repository requires Firebase, Gemini and payment configuration before it can be deployed safely. Paid extensions and artwork purchases are disabled until a payment webhook and entitlement checks are implemented. Artwork generation is currently limited to one private generation per participant per lobby.
 
 ## Stack
 
@@ -40,7 +40,7 @@ Ghost N Seek is an anonymous, time-boxed chat experience. Two participants are m
 4. Ensure Firestore rules are deployed:
 
    ```bash
-   npx firebase-tools deploy --only firestore:rules
+   npx firebase-tools deploy --only firestore,storage
    ```
 
 5. Run the app:
@@ -83,7 +83,8 @@ The application is served at http://localhost:9002.
 - Message length and send rate are bounded. AI moderation fails closed.
 - Each participant receives only their own clue-card result.
 - Public Hall of Echoes content must be explicitly published as a curated public projection; never expose participant IDs or raw transcripts.
-- Generated images are private storage objects. A public gallery should use a deliberate publishing workflow.
+- Generated images are private storage objects. Participants receive short-lived signed URLs; browser Storage access is denied by `storage.rules`.
+- Message and rate-limit documents carry an `expireAt` timestamp. Enable Firestore TTL policies for the `messages` and `rateLimits` collection groups before relying on automatic retention cleanup.
 
 ## Payments
 
@@ -93,10 +94,12 @@ The current payment UI is a payment-link / UPI handoff, not a payment processor 
 
 - Configure and test Firebase Auth, Firestore, Storage and Gemini secrets.
 - Implement provider webhook verification for paid actions.
-- Add an explicit publish/consent workflow for Hall of Echoes content.
+- Add an explicit two-participant publish/consent workflow for Hall of Echoes content. The public gallery remains empty until this is implemented.
 - Add moderation review, reporting, blocking and abuse response processes.
+- Configure Firestore TTL policies for the `expireAt` field on `messages` and `rateLimits` collection groups; TTL deletion is asynchronous.
 - Configure monitoring, budget alerts, retention/deletion policies and backups.
 - Run integration and browser tests against a staging Firebase project.
+- Deploy the committed Firestore composite indexes with `firebase deploy --only firestore`.
 - Confirm Firestore indexes for every production query.
 
 ## License
