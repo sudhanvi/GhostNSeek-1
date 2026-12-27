@@ -103,16 +103,30 @@ export async function findOrCreateLobby(idToken: string): Promise<{ lobbyId: str
       return data.participantIds?.length === 1 && data.participantIds[0] !== userId;
     });
 
-    // Close any expired session referenced by this user before assigning a new one.
+    // Close expired sessions found through the session pointer or legacy participant index.
+    const staleLobbyRefs = new Map<string, FirebaseFirestore.DocumentReference>();
     if (linkedLobbySnap?.exists) {
       const stale = linkedLobbySnap.data();
-      if (stale?.status === "active" || stale?.status === "waiting") {
-        tx.update(linkedLobbySnap.ref, {
-          status: "ended",
-          endedAt: Timestamp.now(),
-          endedReason: "expired"
-        });
-      }
+      const expiredActive = stale?.status === "active" &&
+        (!(stale.endsAt instanceof Timestamp) || stale.endsAt.toMillis() <= now);
+      const expiredWaiting = stale?.status === "waiting" &&
+        (!(stale.createdAt instanceof Timestamp) || stale.createdAt.toMillis() <= staleWaitingBefore);
+      if (expiredActive || expiredWaiting) staleLobbyRefs.set(linkedLobbySnap.id, linkedLobbySnap.ref);
+    }
+    for (const doc of mine.docs) {
+      const stale = doc.data();
+      const expiredActive = stale.status === "active" &&
+        (!(stale.endsAt instanceof Timestamp) || stale.endsAt.toMillis() <= now);
+      const expiredWaiting = stale.status === "waiting" &&
+        (!(stale.createdAt instanceof Timestamp) || stale.createdAt.toMillis() <= staleWaitingBefore);
+      if (expiredActive || expiredWaiting) staleLobbyRefs.set(doc.id, doc.ref);
+    }
+    for (const staleRef of staleLobbyRefs.values()) {
+      tx.update(staleRef, {
+        status: "ended",
+        endedAt: Timestamp.now(),
+        endedReason: "expired"
+      });
     }
 
     const newEndsAt = Timestamp.fromMillis(now + CHAT_MS);
