@@ -14,7 +14,7 @@ export type GenerateNftArtInput = z.infer<typeof GenerateNftArtInputSchema>;
 const GenerateNftArtInputSchema = z.object({
   tags: z.array(z.string().max(60)).max(5).describe('A list of tags from the clue card.'),
   bulletPoints: z.array(z.string().max(240)).max(5).describe('A list of bullet points from the clue card.'),
-  uniqueCode: z.string().regex(/^#GH-\\d{5}$/).describe('The unique code from the clue card, e.g., #GH-12345'),
+  uniqueCode: z.string().regex(/^#GH-\d{5}$/).describe('The unique code from the clue card, e.g., #GH-12345'),
 });
 
 export type GenerateNftArtOutput = z.infer<typeof GenerateNftArtOutputSchema>;
