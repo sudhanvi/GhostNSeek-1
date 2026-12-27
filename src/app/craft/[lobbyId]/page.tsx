@@ -11,7 +11,7 @@ import { Loader2, Sparkles, Paintbrush, Heart, Share2, Download, Library } from 
 import { ClueCard } from "@/components/clue/clue-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { AdPlaceholder } from "@/components/ad-placeholder";
-import { Link } from "next/link";
+import Link from "next/link";
 import { toPng } from "html-to-image";
 import { PaymentButton } from "@/components/payment-button";
 
