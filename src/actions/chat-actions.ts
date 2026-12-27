@@ -1,297 +1,227 @@
-
-"use server";
-
-import { db, storage } from "@/lib/firebase-admin";
-import {
-  Timestamp,
-  FieldValue
-} from "firebase-admin/firestore";
+import { db, storage, auth } from "@/lib/firebase-admin";
+import { Timestamp, FieldValue } from "firebase-admin/firestore";
 import { revalidatePath } from "next/cache";
+import { randomInt } from "node:crypto";
 import { generateClueCardContent, GenerateClueCardContentInput, GenerateClueCardContentOutput } from "@/ai/flows/generate-clue-card-content";
 import { generateNftArt, GenerateNftArtInput, GenerateNftArtOutput } from "@/ai/flows/generate-nft-art";
 import { moderateMessage } from "@/ai/flows/moderate-message";
-import { auth } from "@/lib/firebase-admin";
+
+const CHAT_MS = 3 * 60 * 1000;
+const MAX_MESSAGE_LENGTH = 500;
+const MAX_EXTENSIONS = 3;
+const MAX_MESSAGES_PER_MINUTE = 12;
+const LOBBY_ID_PATTERN = /^[A-Za-z0-9]{20}$/;
 
 async function getUserIdFromToken(idToken: string | undefined): Promise<string> {
-    if (!idToken) {
-        throw new Error("Authentication token not found.");
+  if (!idToken || idToken.length > 8192) throw new Error("Authentication required.");
+  try {
+    const decoded = await auth.verifyIdToken(idToken, true);
+    if (!decoded.uid || decoded.firebase?.sign_in_provider !== "anonymous") {
+      throw new Error("Anonymous sign-in is required.");
     }
-    try {
-        const decodedToken = await auth.verifyIdToken(idToken);
-        return decodedToken.uid;
-    } catch (error) {
-        console.error("Error verifying auth token:", error);
-        throw new Error("Invalid authentication token.");
-    }
+    return decoded.uid;
+  } catch {
+    throw new Error("Invalid or expired authentication token.");
+  }
 }
 
-// Helper to convert Firestore Timestamps to serializable strings
-function serializeFirestoreData(data: any): any {
-    if (!data) return data;
-    if (Array.isArray(data)) {
-        return data.map(serializeFirestoreData);
-    }
-    if (typeof data === 'object' && data !== null) {
-        if (data instanceof Timestamp) {
-            return data.toDate().toISOString();
-        }
-        const newObj: { [key: string]: any } = {};
-        for (const key in data) {
-            newObj[key] = serializeFirestoreData(data[key]);
-        }
-        return newObj;
-    }
-    return data;
+function assertLobbyId(lobbyId: string): void {
+  if (!LOBBY_ID_PATTERN.test(lobbyId)) throw new Error("Lobby not found.");
+}
+
+function serializeFirestoreData<T>(value: T): T {
+  if (value instanceof Timestamp) return value.toDate().toISOString() as T;
+  if (Array.isArray(value)) return value.map(serializeFirestoreData) as T;
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, serializeFirestoreData(item)])) as T;
+  }
+  return value;
+}
+
+async function requireParticipant(idToken: string, lobbyId: string) {
+  const userId = await getUserIdFromToken(idToken);
+  assertLobbyId(lobbyId);
+  const ref = db.doc(`lobbies/${lobbyId}`);
+  const snap = await ref.get();
+  const data = snap.data();
+  if (!data || !Array.isArray(data.participantIds) || !data.participantIds.includes(userId)) {
+    throw new Error("Lobby not found.");
+  }
+  return { userId, ref, data };
+}
+
+function participantClues(clueData: any, participantIndex: number) {
+  const key = participantIndex === 0 ? "participant1Clues" : "participant2Clues";
+  const clues = clueData?.[key];
+  if (!clues) return null;
+  return serializeFirestoreData({ ...clues, generatedAt: clueData.generatedAt });
 }
 
 export async function findOrCreateLobby(idToken: string): Promise<{ lobbyId: string }> {
   const userId = await getUserIdFromToken(idToken);
-  const lobbiesRef = db.collection("lobbies");
-
-  const waitingQuery = lobbiesRef
-      .where("status", "==", "waiting")
-      .where("participantCount", "==", 1)
-      .limit(1);
-
-  const waitingLobbiesSnapshot = await waitingQuery.get();
-  
-  const waitingLobby = waitingLobbiesSnapshot.docs.find(doc => doc.data().participantIds[0] !== userId);
-
-  if (waitingLobby) {
-      try {
-          await waitingLobby.ref.update({
-              participantIds: FieldValue.arrayUnion(userId),
-              participantCount: FieldValue.increment(1),
-              status: "active",
-              endsAt: Timestamp.fromMillis(Date.now() + 3 * 60 * 1000), // 3 minutes from now
-          });
-          revalidatePath("/");
-          return { lobbyId: waitingLobby.id };
-      } catch (error) {
-          console.warn("Could not join lobby, creating a new one.", error);
-      }
-  }
-
-  const newLobbyRef = lobbiesRef.doc();
-  await newLobbyRef.set({
-      participantIds: [userId],
-      participantCount: 1,
-      status: "waiting",
-      createdAt: Timestamp.now(),
-      endsAt: null,
+  const lobbies = db.collection("lobbies");
+  const lobbyId = await db.runTransaction(async (tx) => {
+    const waiting = await tx.get(
+      lobbies.where("status", "==", "waiting").where("participantCount", "==", 1).orderBy("createdAt", "asc").limit(10)
+    );
+    const own = waiting.docs.find((doc) => doc.data().participantIds?.[0] === userId);
+    if (own) return own.id;
+    const candidate = waiting.docs.find((doc) => {
+      const data = doc.data();
+      return data.participantIds?.length === 1 && data.participantIds[0] !== userId &&
+        data.createdAt instanceof Timestamp && data.createdAt.toMillis() > Date.now() - 10 * 60 * 1000;
+    });
+    if (candidate) {
+      tx.update(candidate.ref, {
+        participantIds: FieldValue.arrayUnion(userId), participantCount: 2, status: "active",
+        endsAt: Timestamp.fromMillis(Date.now() + CHAT_MS), activatedAt: Timestamp.now(), extensions: 0
+      });
+      return candidate.id;
+    }
+    const ref = lobbies.doc();
+    tx.create(ref, {
+      participantIds: [userId], participantCount: 1, status: "waiting",
+      createdAt: Timestamp.now(), endsAt: null, extensions: 0
+    });
+    return ref.id;
   });
-  revalidatePath("/");
-  return { lobbyId: newLobbyRef.id };
+  return { lobbyId };
 }
 
-
-export async function sendMessage(idToken: string, lobbyId: string, text: string) {
-  const userId = await getUserIdFromToken(idToken);
-  if (!text.trim()) return;
-
-  const isSafe = await moderateMessage({ message: text });
-  if (!isSafe) {
-    console.log(`Message from ${userId} blocked by moderation.`);
-    return { success: false, reason: 'blocked' };
+export async function sendMessage(idToken: string, lobbyId: string, inputText: string) {
+  if (typeof inputText !== "string") return { success: false, reason: "invalid" as const };
+  const text = inputText.trim();
+  if (!text || text.length > MAX_MESSAGE_LENGTH) return { success: false, reason: "invalid" as const };
+  const { userId, ref, data } = await requireParticipant(idToken, lobbyId);
+  const now = Date.now();
+  if (data.status !== "active" || !(data.endsAt instanceof Timestamp) || data.endsAt.toMillis() <= now) {
+    return { success: false, reason: "closed" as const };
   }
-
-  const messagesRef = db.collection(`lobbies/${lobbyId}/messages`);
-  await messagesRef.add({
-    text,
-    senderId: userId,
-    createdAt: Timestamp.now(),
+  const bucket = Math.floor(now / 60_000);
+  const rateRef = ref.collection("rateLimits").doc(`${userId}_${bucket}`);
+  const allowed = await db.runTransaction(async (tx) => {
+    const rate = await tx.get(rateRef);
+    const count = rate.exists ? Number(rate.data()?.count ?? 0) : 0;
+    if (count >= MAX_MESSAGES_PER_MINUTE) return false;
+    tx.set(rateRef, { count: count + 1, updatedAt: Timestamp.now() }, { merge: true });
+    return true;
+  });
+  if (!allowed) return { success: false, reason: "rate_limited" as const };
+  const safe = await moderateMessage({ message: text });
+  if (!safe) return { success: false, reason: "blocked" as const };
+  await db.runTransaction(async (tx) => {
+    const current = await tx.get(ref);
+    const currentData = current.data();
+    if (!currentData || currentData.status !== "active" || !(currentData.endsAt instanceof Timestamp) || currentData.endsAt.toMillis() <= Date.now() || !currentData.participantIds.includes(userId)) {
+      throw new Error("This chat has ended.");
+    }
+    const messageRef = ref.collection("messages").doc();
+    tx.create(messageRef, { text, senderId: userId, createdAt: Timestamp.now() });
   });
   return { success: true };
 }
 
-export async function endChat(lobbyId: string) {
-    const lobbyRef = db.doc(`lobbies/${lobbyId}`);
-    try {
-        await db.runTransaction(async (transaction) => {
-            const lobbyDoc = await transaction.get(lobbyRef);
-            if (lobbyDoc.exists && lobbyDoc.data()!.status !== 'ended') {
-                transaction.update(lobbyRef, { status: "ended" });
-            }
-        });
-        revalidatePath(`/craft/${lobbyId}`);
-        return { success: true };
-    } catch (error) {
-        console.error("Failed to end chat:", error);
-        return { success: false };
-    }
+export async function endChat(idToken: string, lobbyId: string) {
+  const { userId, ref } = await requireParticipant(idToken, lobbyId);
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const data = snap.data();
+    if (!data || !data.participantIds.includes(userId)) throw new Error("Lobby not found.");
+    if (data.status !== "ended") tx.update(ref, { status: "ended", endedAt: Timestamp.now(), endedBy: userId });
+  });
+  revalidatePath(`/craft/${lobbyId}`);
+  return { success: true };
 }
 
-export type ClueCardData = GenerateClueCardContentOutput['participant1Clues'] & {
-    generatedAt: string;
-    isForParticipant1: boolean;
+export type ClueCardData = GenerateClueCardContentOutput["participant1Clues"] & {
+  generatedAt: string;
+  isForParticipant1: boolean;
 };
 
-export async function getClueCardData(idToken: string, lobbyId: string): Promise<{ p1Clues: ClueCardData, p2Clues: ClueCardData } | null> {
-    const currentUserId = await getUserIdFromToken(idToken);
-    const lobbyRef = db.doc(`lobbies/${lobbyId}`);
-    const lobbyDoc = await lobbyRef.get();
-
-    if (!lobbyDoc.exists) {
-        throw new Error("Lobby not found");
-    }
-
-    const lobbyData = lobbyDoc.data()!;
-    const isParticipant1 = lobbyData.participantIds[0] === currentUserId;
-
-    if (lobbyData.clueData) {
-        const serializedClueData = serializeFirestoreData(lobbyData.clueData);
-        return {
-            p1Clues: { ...serializedClueData.participant1Clues, generatedAt: serializedClueData.generatedAt, isForParticipant1: isParticipant1 },
-            p2Clues: { ...serializedClueData.participant2Clues, generatedAt: serializedClueData.generatedAt, isForParticipant1: !isParticipant1 }
-        };
-    }
-    
-    const messagesRef = db.collection(`lobbies/${lobbyId}/messages`);
-    const messagesQuery = messagesRef.orderBy('createdAt');
-    const messagesSnapshot = await messagesQuery.get();
-
-    if (messagesSnapshot.empty) {
-         throw new Error("Cannot generate clues for an empty chat.");
-    }
-    
-    const transcript = messagesSnapshot.docs.map(doc => {
-        const data = doc.data();
-        const speaker = data.senderId === lobbyData.participantIds[0] ? 'User 1' : 'User 2';
-        return `${speaker}: ${data.text}`;
+export async function getClueCardData(idToken: string, lobbyId: string): Promise<{ userClues: ClueCardData } | null> {
+  const { userId, ref, data } = await requireParticipant(idToken, lobbyId);
+  if (data.status !== "ended") throw new Error("End the chat before generating clues.");
+  const participantIndex = data.participantIds.indexOf(userId);
+  if (participantIndex < 0 || data.participantIds.length !== 2) throw new Error("Both participants are required.");
+  let clueData = data.clueData;
+  if (!clueData) {
+    const messages = await ref.collection("messages").orderBy("createdAt", "asc").limit(200).get();
+    if (messages.empty) throw new Error("There are no messages to generate clues from.");
+    const transcript = messages.docs.map((doc) => {
+      const message = doc.data();
+      const speaker = message.senderId === data.participantIds[0] ? "User 1" : "User 2";
+      return `${speaker}: ${String(message.text).slice(0, MAX_MESSAGE_LENGTH)}`;
     });
-
-    const aiInput: GenerateClueCardContentInput = { transcript };
-    const clueData = await generateClueCardContent(aiInput);
-
-    const finalClueData = {
-        ...clueData,
-        generatedAt: Timestamp.now(),
-    };
-
-    await lobbyRef.update({ clueData: finalClueData });
-
-    const serializedFinalData = serializeFirestoreData(finalClueData);
-    
-    return {
-        p1Clues: { ...serializedFinalData.participant1Clues, generatedAt: serializedFinalData.generatedAt, isForParticipant1: isParticipant1 },
-        p2Clues: { ...serializedFinalData.participant2Clues, generatedAt: serializedFinalData.generatedAt, isForParticipant1: !isParticipant1 }
-    };
+    const generated = await generateClueCardContent({ transcript } as GenerateClueCardContentInput);
+    const generatedAt = Timestamp.now();
+    const stored = { ...generated, generatedAt };
+    await db.runTransaction(async (tx) => {
+      const fresh = await tx.get(ref);
+      const freshData = fresh.data();
+      if (!freshData || freshData.status !== "ended" || !freshData.participantIds.includes(userId)) throw new Error("Lobby state changed.");
+      if (!freshData.clueData) tx.update(ref, { clueData: stored });
+    });
+    const saved = await ref.get();
+    clueData = saved.data()?.clueData;
+  }
+  const selected = participantClues(clueData, participantIndex);
+  if (!selected) throw new Error("Clue generation did not produce a card.");
+  return { userClues: { ...selected, isForParticipant1: participantIndex === 0 } as ClueCardData };
 }
 
-export async function extendChat(lobbyId: string) {
-    const lobbyRef = db.doc(`lobbies/${lobbyId}`);
-    const lobbyDoc = await lobbyRef.get();
-    if (!lobbyDoc.exists) {
-        throw new Error("Lobby not found");
-    }
-    const lobby = lobbyDoc.data();
-    const currentEndsAt = lobby?.endsAt.toDate();
-    if (!currentEndsAt) {
-      return { success: false, message: "Chat must be active to extend." };
-    }
-    const newEndsAt = new Date(currentEndsAt.getTime() + 3 * 60 * 1000); // Add 3 minutes
-
-    try {
-        await lobbyRef.update({
-            endsAt: Timestamp.fromDate(newEndsAt),
-        });
-        revalidatePath(`/`);
-        return { success: true };
-    } catch (error) {
-        console.error("Failed to extend chat:", error);
-        return { success: false };
-    }
+// Payment confirmation is deliberately not accepted from the browser. A verified payment-provider webhook
+// and idempotent entitlement record must be added before paid extensions are enabled.
+export async function extendChat(idToken: string, lobbyId: string) {
+  const { userId, ref } = await requireParticipant(idToken, lobbyId);
+  const success = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const data = snap.data();
+    if (!data || data.status !== "active" || !(data.endsAt instanceof Timestamp) || data.extensions >= MAX_EXTENSIONS) return false;
+    tx.update(ref, { endsAt: Timestamp.fromMillis(data.endsAt.toMillis() + CHAT_MS), extensions: (data.extensions ?? 0) + 1, lastExtendedBy: userId });
+    return true;
+  });
+  return { success };
 }
 
 export async function getLobbyData(lobbyId: string) {
-    const lobbyDoc = await db.doc(`lobbies/${lobbyId}`).get();
-    if (!lobbyDoc.exists) return null;
-    return serializeFirestoreData(lobbyDoc.data());
+  assertLobbyId(lobbyId);
+  const data = (await db.doc(`lobbies/${lobbyId}`).get()).data();
+  if (!data?.clueData || !data?.publishedAt) return null;
+  return serializeFirestoreData({ clueData: data.publicClueData ?? null, nftImageUrl: data.publicNftImageUrl ?? null });
 }
 
 async function uploadImageToStorage(dataUrl: string, destination: string): Promise<string> {
-    const bucketName = process.env.FIREBASE_STORAGE_BUCKET;
-    if (!bucketName) {
-        throw new Error("Storage bucket name must be configured in server environment variables.");
-    }
-    const bucket = storage.bucket(bucketName);
-    // eslint-disable-next-line no-useless-escape
-    const match = dataUrl.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
-    if (!match) {
-        throw new Error('Invalid data URL.');
-    }
-
-    const [_, mimeType, base64Data] = match;
-    const buffer = Buffer.from(base64Data, 'base64');
-    const file = bucket.file(destination);
-
-    await file.save(buffer, {
-        metadata: { contentType: mimeType },
-    });
-
-    // Make the file public and get its URL
-    await file.makePublic();
-    return file.publicUrl();
+  const bucketName = process.env.FIREBASE_STORAGE_BUCKET;
+  if (!bucketName) throw new Error("Storage bucket is not configured.");
+  const match = dataUrl.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
+  if (!match) throw new Error("Invalid generated image format.");
+  const buffer = Buffer.from(match[2], "base64");
+  if (buffer.length > 8 * 1024 * 1024) throw new Error("Generated image exceeds the 8 MB limit.");
+  const bucket = storage.bucket(bucketName);
+  const file = bucket.file(destination);
+  await file.save(buffer, { resumable: false, metadata: { contentType: `image/${match[1]}`, cacheControl: "private, max-age=3600", metadata: { firebaseStorageDownloadTokens: randomInt(1, 2 ** 31).toString(16) } } });
+  return `gs://${bucketName}/${destination}`;
 }
-
 
 export async function getAndGenerateNftArt(idToken: string, lobbyId: string): Promise<GenerateNftArtOutput> {
-    const userId = await getUserIdFromToken(idToken);
-    const lobbyRef = db.doc(`lobbies/${lobbyId}`);
-    const lobbyDoc = await lobbyRef.get();
-
-    if (!lobbyDoc.exists) {
-        throw new Error("Lobby not found");
-    }
-
-    const lobbyData = lobbyDoc.data()!;
-    if (lobbyData.nftImageUrl) {
-        return { imageUrl: lobbyData.nftImageUrl, uniqueCode: lobbyData.clueData?.participant1Clues?.uniqueCode || "" };
-    }
-    
-    if (!lobbyData.clueData) {
-        throw new Error("Clue card data must be generated before creating NFT art.");
-    }
-    
-    const isParticipant1 = lobbyData.participantIds[0] === userId;
-    const cluesForArt = isParticipant1 ? lobbyData.clueData.participant1Clues : lobbyData.clueData.participant2Clues;
-
-    const aiInput: GenerateNftArtInput = {
-        tags: cluesForArt.tags,
-        bulletPoints: cluesForArt.bulletPoints,
-        uniqueCode: cluesForArt.uniqueCode,
-    };
-    
-    const nftArt = await generateNftArt(aiInput);
-
-    // Upload image to Firebase Storage instead of saving base64 to Firestore
-    const destinationPath = `nfts/${lobbyId}/${Date.now()}.png`;
-    const publicUrl = await uploadImageToStorage(nftArt.imageUrl, destinationPath);
-    
-    await lobbyRef.update({ nftImageUrl: publicUrl });
-    revalidatePath(`/craft/${lobbyId}`);
-    revalidatePath(`/nft/${lobbyId}`);
-
-    return { imageUrl: publicUrl, uniqueCode: nftArt.uniqueCode };
+  const { userId, ref, data } = await requireParticipant(idToken, lobbyId);
+  if (data.status !== "ended" || !data.clueData) throw new Error("Clues must be generated after the chat ends.");
+  const index = data.participantIds.indexOf(userId);
+  const key = index === 0 ? "participant1Clues" : "participant2Clues";
+  const clues = data.clueData[key];
+  if (!clues) throw new Error("Your clue card is not available.");
+  const art = await generateNftArt({ tags: clues.tags, bulletPoints: clues.bulletPoints, uniqueCode: clues.uniqueCode } as GenerateNftArtInput);
+  const path = `nfts/${lobbyId}/${userId}/${Date.now()}.png`;
+  const imageUrl = await uploadImageToStorage(art.imageUrl, path);
+  await ref.update({ [`nftImages.${userId}`]: imageUrl });
+  revalidatePath(`/craft/${lobbyId}`);
+  return { imageUrl, uniqueCode: clues.uniqueCode };
 }
 
-
 export async function getPublicLobbies() {
-    const lobbiesRef = db.collection("lobbies");
-    const snapshot = await lobbiesRef
-        .where('clueData', '!=', null)
-        .orderBy('clueData.generatedAt', 'desc')
-        .limit(20)
-        .get();
-
-    if (snapshot.empty) {
-        return [];
-    }
-    
-    const lobbies = snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-    }));
-    
-    return serializeFirestoreData(lobbies);
+  const snapshot = await db.collection("lobbies").where("publishedAt", "!=", null).orderBy("publishedAt", "desc").limit(20).get();
+  return snapshot.docs.map((doc) => {
+    const data = doc.data();
+    return { id: doc.id, clueData: serializeFirestoreData(data.publicClueData ?? null), nftImageUrl: data.publicNftImageUrl ?? null };
+  }).filter((lobby) => lobby.clueData !== null);
 }
