@@ -1,4 +1,5 @@
 import { getLobbyData } from "@/actions/chat-actions";
+import Image from "next/image";
 import { GhostIcon } from "@/components/icons";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -22,7 +23,7 @@ export default async function NftPage({ params }: { params: Promise<{ lobbyId: s
   return (
     <main className="min-h-screen flex flex-col items-center justify-center p-4">
       <p className="text-white/70 mb-4">Published Digital Echo</p>
-      <img src={imageUrl} alt="Published Ghost N Seek digital artwork" className="w-full max-w-2xl aspect-square object-cover rounded-2xl border-2 border-primary/50" />
+      <Image src={imageUrl} alt="Published Ghost N Seek digital artwork" width={1024} height={1024} className="w-full max-w-2xl aspect-square object-cover rounded-2xl border-2 border-primary/50" />
       <Link href="/hall" className="mt-6"><Button variant="outline">Hall of Echoes</Button></Link>
     </main>
   );
