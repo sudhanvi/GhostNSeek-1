@@ -88,17 +88,13 @@ export const PaymentButton = React.forwardRef<HTMLDivElement, PaymentButtonProps
             setIsQrVisible(true);
         } else {
             window.open(paymentInfo.url, '_blank', 'noopener,noreferrer');
-            if (onPaymentSuccess) {
-              setTimeout(onPaymentSuccess, 1000); // Give a moment for the popup to open
-            }
+            // Opening a payment URL is not proof of payment. Entitlements are granted only by verified server webhooks.
         }
     };
     
     const handleQrClose = (paid: boolean) => {
       setIsQrVisible(false);
-      if (paid && onPaymentSuccess) {
-        onPaymentSuccess();
-      }
+      // The QR dialog can be dismissed by anyone; never treat this callback as proof of payment.
     }
 
     return (
