@@ -41,7 +41,7 @@ export default function ChatPage() {
     const inputRef = useRef<HTMLInputElement>(null);
     const { toast } = useToast();
 
-    const isPartnerConnected = lobby?.status === 'active';
+    const isPartnerConnected = lobby?.status === "active";
     const currentUserId = user?.uid;
 
     useEffect(() => {
@@ -142,7 +142,7 @@ export default function ChatPage() {
                         {isPartnerConnected ? "Partner Connected!" : "Waiting for partner..."}
                     </h1>
                     <div className="flex items-center justify-between">
-                        {lobby?.endsAt && isPartnerConnected ? (
+                        {lobby?.endsAt instanceof Date && isPartnerConnected ? (
                             <CountdownTimer 
                                 expiryTimestamp={lobby.endsAt} 
                                 onExpire={handleEndChat} 
