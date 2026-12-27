@@ -1,3 +1,5 @@
+"use server";
+
 import { db, storage, auth } from "@/lib/firebase-admin";
 import { Timestamp, FieldValue } from "firebase-admin/firestore";
 import { revalidatePath } from "next/cache";
