@@ -10,7 +10,7 @@ import { ai } from '@/ai/genkit';
 import { z } from 'genkit';
 
 const ModerateMessageInputSchema = z.object({
-  message: z.string().describe('The message to moderate.'),
+  message: z.string().min(1).max(500).describe('The message to moderate.'),
 });
 export type ModerateMessageInput = z.infer<typeof ModerateMessageInputSchema>;
 
@@ -25,6 +25,14 @@ const moderateMessageFlow = ai.defineFlow(
     outputSchema: z.boolean(),
   },
   async ({ message }) => {
+    const obviousPiiPatterns = [
+      /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i,
+      /(?:\+?\d[\s().-]*){7,}/,
+      /\b(?:https?:\/\/|www\.)\S+/i,
+      /@[A-Za-z0-9_]{2,}/
+    ];
+    if (obviousPiiPatterns.some((pattern) => pattern.test(message))) return false;
+
     try {
       const { text } = await ai.generate({
         prompt: `You are a strict content moderator for an anonymous chat app. Your task is to determine if a message violates the rules. The rules forbid profanity, sexually explicit content, harassment, hate speech, and any personally identifiable information (PII). PII includes real names, usernames, social media handles (like Instagram), emails, phone numbers, or addresses.
