@@ -59,8 +59,14 @@ export default function ChatPage() {
     }, [isPartnerConnected]);
     
     const handleEndChat = async () => {
-        await endChatAction(lobbyId);
-        router.push(`/craft/${lobbyId}`);
+        if (!auth.currentUser) return;
+        try {
+            await endChatAction(await auth.currentUser.getIdToken(), lobbyId);
+            router.push(`/craft/${lobbyId}`);
+        } catch (error) {
+            console.error("Failed to end chat", error);
+            toast({ variant: "destructive", title: "Could not end chat", description: "Please try again." });
+        }
     };
 
     const handleSendMessage = async (e: FormEvent) => {
@@ -74,12 +80,18 @@ export default function ChatPage() {
         try {
             const idToken = await auth.currentUser.getIdToken();
             const result = await sendMessage(idToken, lobbyId, textToSend);
-            if (!result.success && result.reason === 'blocked') {
-                setMessage(textToSend); // Restore message if blocked
+            if (!result.success) {
+                setMessage(textToSend);
+                const descriptions: Record<string, string> = {
+                    blocked: "Your message was blocked by our content filter.",
+                    invalid: "Messages must contain 1–500 characters.",
+                    closed: "This chat has ended.",
+                    rate_limited: "You are sending messages too quickly. Please slow down.",
+                };
                 toast({
                     variant: "destructive",
-                    title: "Message blocked",
-                    description: "Your message was blocked by our content filter. Please avoid personal details and profanity.",
+                    title: result.reason === "blocked" ? "Message blocked" : "Message not sent",
+                    description: descriptions[result.reason] ?? "Please try again.",
                 });
             }
         } catch (error) {
@@ -99,14 +111,14 @@ export default function ChatPage() {
     };
 
     const handleExtendChat = async () => {
-      try {
-        await extendChat(lobbyId);
-        setIsExtendPromptOpen(false);
-        toast({ title: "Success!", description: "Chat extended by 3 minutes."});
-      } catch (error) {
-        console.error("Failed to extend chat", error);
-        toast({ variant: "destructive", title: "Error", description: "Could not extend chat." });
-      }
+      // The existing payment handoff is not a verified payment signal.
+      // Do not extend the chat until a provider webhook grants an entitlement.
+      toast({
+        variant: "destructive",
+        title: "Payment verification unavailable",
+        description: "Chat extensions are disabled until server-side payment verification is configured.",
+      });
+      setIsExtendPromptOpen(false);
     };
 
 
