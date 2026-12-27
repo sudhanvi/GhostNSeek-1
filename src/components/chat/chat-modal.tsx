@@ -11,7 +11,6 @@ import { sendMessage, endChat as endChatAction } from "@/actions/chat-actions";
 import { Loader2, Send, Timer, X } from "lucide-react";
 import CountdownTimer from "./countdown-timer";
 import { GhostIcon } from "../icons";
-import { PaymentButton } from "../payment-button";
 import { useToast } from "@/hooks/use-toast";
 import { auth } from "@/lib/firebase";
 import { useApp } from "../app-providers";
@@ -56,11 +55,17 @@ export default function ChatModal({ lobbyId, currentUserId, onEndChat }: ChatMod
       const result = await sendMessage(idToken, lobbyId, message);
       if (result.success) {
         setMessage("");
-      } else if (result.reason === 'blocked') {
+      } else {
         toast({
           variant: "destructive",
-          title: "Message blocked",
-          description: "Your message was blocked by our content filter. Please avoid personal details and profanity.",
+          title: result.reason === "blocked" ? "Message blocked" : "Message not sent",
+          description: result.reason === "blocked"
+            ? "Your message was blocked by our content filter."
+            : result.reason === "rate_limited"
+              ? "You are sending messages too quickly."
+              : result.reason === "closed"
+                ? "This chat has ended."
+                : "Messages must contain 1–500 characters.",
         });
       }
     } catch (error) {
@@ -77,8 +82,14 @@ export default function ChatModal({ lobbyId, currentUserId, onEndChat }: ChatMod
   };
 
   const handleEndChat = async () => {
-    await endChatAction(lobbyId);
-    onEndChat();
+    if (!auth.currentUser) return;
+    try {
+      await endChatAction(await auth.currentUser.getIdToken(), lobbyId);
+      onEndChat();
+    } catch (error) {
+      console.error("Failed to end chat", error);
+      toast({ variant: "destructive", title: "Could not end chat", description: "Please try again." });
+    }
   };
 
   return (
@@ -90,13 +101,11 @@ export default function ChatModal({ lobbyId, currentUserId, onEndChat }: ChatMod
           </DialogTitle>
           <div className="flex items-center justify-between p-2 border-b border-white/20">
             {lobby?.endsAt && isPartnerConnected ? (
-              <CountdownTimer expiryTimestamp={lobby.endsAt} onExpire={handleEndChat} />
+              <CountdownTimer expiryTimestamp={lobby.endsAt} onExpire={handleEndChat} onPromptExtend={() => toast({ title: "Extensions unavailable", description: "Payment verification is not configured yet." })} />
             ) : (
                 <div className="flex items-center gap-2 font-code text-primary"><Timer className="w-4 h-4" /> 03:00</div>
             )}
             <div className="flex items-center gap-2">
-                <Button size="sm" className="bg-gradient-to-r from-primary to-purple-700 rounded-full text-xs" disabled>+3m</Button>
-                <PaymentButton context="extend" size="sm" />
                 <Button size="sm" variant="destructive" className="rounded-full text-xs" onClick={handleEndChat}><X className="w-4 h-4 mr-1" /> End Chat</Button>
             </div>
           </div>

@@ -20,12 +20,11 @@ const app =
       ? getApp()
       : null;
 
-const auth = app ? getAuth(app) : null;
-const db = app ? getFirestore(app) : null;
-
-// Throw an error if Firebase is not configured, to make debugging easier.
 if (!app) {
-  throw new Error("Firebase has not been configured. Please check your .env file.");
+  throw new Error("Firebase has not been configured. Please check your environment variables.");
 }
+
+const auth = getAuth(app);
+const db = getFirestore(app);
 
 export { app, auth, db, signInAnonymously };

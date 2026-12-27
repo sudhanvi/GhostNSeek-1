@@ -7,7 +7,7 @@ import { Button } from './ui/button';
 
 interface UpiQrCodeDialogProps {
     isOpen: boolean;
-    setIsOpen: (paid: boolean) => void;
+    setIsOpen: (open: boolean) => void;
     upiString: string;
     amount?: number;
     description?: string;
@@ -17,7 +17,7 @@ interface UpiQrCodeDialogProps {
 export function UpiQrCodeDialog({ isOpen, setIsOpen, upiString, amount, description, upiId }: UpiQrCodeDialogProps) {
 
     return (
-        <Dialog open={isOpen} onOpenChange={(open) => !open && setIsOpen(false)}>
+        <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogContent className="sm:max-w-md bg-white text-black">
                 <DialogHeader>
                     <DialogTitle className="text-2xl text-center font-bold">Scan to Pay with any UPI App</DialogTitle>
@@ -36,7 +36,7 @@ export function UpiQrCodeDialog({ isOpen, setIsOpen, upiString, amount, descript
                     </div>
                 </div>
                  <DialogFooter>
-                    <Button onClick={() => setIsOpen(true)} className="w-full bg-primary text-white hover:bg-primary/90">I Have Paid</Button>
+                    <Button onClick={() => setIsOpen(false)} className="w-full bg-primary text-white hover:bg-primary/90">Close</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

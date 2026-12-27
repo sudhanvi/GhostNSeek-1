@@ -7,6 +7,8 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import Link from "next/link";
 import { Key } from "lucide-react";
 
+export const dynamic = "force-dynamic";
+
 export default async function HallOfEchoesPage() {
     const lobbies = await getPublicLobbies();
 
@@ -35,7 +37,7 @@ export default async function HallOfEchoesPage() {
                            <CardContent className="p-0">
                                 <ClueCard 
                                     isForHall={true}
-                                    {...lobby.clueData.participant2Clues} // Show clues about User 1
+                                    {...lobby.clueData} // Only explicitly published, curated public card data
                                 />
                            </CardContent>
                            <CardFooter className="p-4 bg-black/50">

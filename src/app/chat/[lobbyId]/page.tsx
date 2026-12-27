@@ -5,7 +5,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useApp } from "@/components/app-providers";
 import { useLobby, Message } from "@/hooks/use-lobby";
-import { sendMessage, endChat as endChatAction, extendChat } from "@/actions/chat-actions";
+import { sendMessage, endChat as endChatAction } from "@/actions/chat-actions";
 import { auth } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -14,8 +14,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Loader2, Send, Timer, X } from "lucide-react";
 import CountdownTimer from "@/components/chat/countdown-timer";
 import { GhostIcon } from "@/components/icons";
-import { PaymentButton } from "@/components/payment-button";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 function ChatMessage({ message, isCurrentUser }: { message: Message, isCurrentUser: boolean }) {
   return (
@@ -42,7 +41,7 @@ export default function ChatPage() {
     const inputRef = useRef<HTMLInputElement>(null);
     const { toast } = useToast();
 
-    const isPartnerConnected = lobby?.status === 'active';
+    const isPartnerConnected = lobby?.status === "active";
     const currentUserId = user?.uid;
 
     useEffect(() => {
@@ -59,8 +58,14 @@ export default function ChatPage() {
     }, [isPartnerConnected]);
     
     const handleEndChat = async () => {
-        await endChatAction(lobbyId);
-        router.push(`/craft/${lobbyId}`);
+        if (!auth.currentUser) return;
+        try {
+            await endChatAction(await auth.currentUser.getIdToken(), lobbyId);
+            router.push(`/craft/${lobbyId}`);
+        } catch (error) {
+            console.error("Failed to end chat", error);
+            toast({ variant: "destructive", title: "Could not end chat", description: "Please try again." });
+        }
     };
 
     const handleSendMessage = async (e: FormEvent) => {
@@ -74,12 +79,18 @@ export default function ChatPage() {
         try {
             const idToken = await auth.currentUser.getIdToken();
             const result = await sendMessage(idToken, lobbyId, textToSend);
-            if (!result.success && result.reason === 'blocked') {
-                setMessage(textToSend); // Restore message if blocked
+            if (!result.success) {
+                setMessage(textToSend);
+                const descriptions: Record<string, string> = {
+                    blocked: "Your message was blocked by our content filter.",
+                    invalid: "Messages must contain 1–500 characters.",
+                    closed: "This chat has ended.",
+                    rate_limited: "You are sending messages too quickly. Please slow down.",
+                };
                 toast({
                     variant: "destructive",
-                    title: "Message blocked",
-                    description: "Your message was blocked by our content filter. Please avoid personal details and profanity.",
+                    title: result.reason === "blocked" ? "Message blocked" : "Message not sent",
+                    description: descriptions[String(result.reason)] ?? "Please try again.",
                 });
             }
         } catch (error) {
@@ -96,17 +107,6 @@ export default function ChatPage() {
                 inputRef.current?.focus();
             });
         }
-    };
-
-    const handleExtendChat = async () => {
-      try {
-        await extendChat(lobbyId);
-        setIsExtendPromptOpen(false);
-        toast({ title: "Success!", description: "Chat extended by 3 minutes."});
-      } catch (error) {
-        console.error("Failed to extend chat", error);
-        toast({ variant: "destructive", title: "Error", description: "Could not extend chat." });
-      }
     };
 
 
@@ -126,12 +126,12 @@ export default function ChatPage() {
                     <AlertDialogHeader>
                     <AlertDialogTitle>Time is running out!</AlertDialogTitle>
                     <AlertDialogDescription>
-                        Would you like to extend the chat for another 3 minutes?
+                        Paid chat extensions are temporarily unavailable while payment verification is being integrated.
                     </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter className="gap-2 sm:gap-0">
-                        <Button variant="destructive" onClick={handleEndChat}>End Now</Button>
-                        <PaymentButton context="extend" onPaymentSuccess={handleExtendChat} />
+                        <Button variant="destructive" onClick={handleEndChat}>End Chat</Button>
+                        <Button variant="outline" onClick={() => setIsExtendPromptOpen(false)}>Close</Button>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
@@ -142,7 +142,7 @@ export default function ChatPage() {
                         {isPartnerConnected ? "Partner Connected!" : "Waiting for partner..."}
                     </h1>
                     <div className="flex items-center justify-between">
-                        {lobby?.endsAt && isPartnerConnected ? (
+                        {lobby?.endsAt instanceof Date && isPartnerConnected ? (
                             <CountdownTimer 
                                 expiryTimestamp={lobby.endsAt} 
                                 onExpire={handleEndChat} 
