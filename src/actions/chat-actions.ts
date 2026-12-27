@@ -281,16 +281,73 @@ async function uploadImageToStorage(dataUrl: string, destination: string): Promi
 export async function getAndGenerateNftArt(idToken: string, lobbyId: string): Promise<GenerateNftArtOutput> {
   const { userId, ref, data } = await requireParticipant(idToken, lobbyId);
   if (data.status !== "ended" || !data.clueData) throw new Error("Clues must be generated after the chat ends.");
-  const index = data.participantIds.indexOf(userId);
-  const key = index === 0 ? "participant1Clues" : "participant2Clues";
+  const participantIndex = data.participantIds.indexOf(userId);
+  const key = participantIndex === 0 ? "participant1Clues" : "participant2Clues";
   const clues = data.clueData[key];
   if (!clues) throw new Error("Your clue card is not available.");
-  const art = await generateNftArt({ tags: clues.tags, bulletPoints: clues.bulletPoints, uniqueCode: clues.uniqueCode } as GenerateNftArtInput);
-  const path = `nfts/${lobbyId}/${userId}/${Date.now()}.png`;
-  const imageUrl = await uploadImageToStorage(art.imageUrl, path);
-  await ref.update({ [`nftImages.${userId}`]: imageUrl });
-  revalidatePath(`/craft/${lobbyId}`);
-  return { imageUrl, uniqueCode: clues.uniqueCode };
+
+  const bucketName = process.env.FIREBASE_STORAGE_BUCKET;
+  if (!bucketName) throw new Error("Storage bucket is not configured.");
+
+  // Persist a private object path instead of an expiring download URL. A fresh
+  // short-lived signed URL is issued only after participant authorization.
+  const claim = await db.runTransaction(async (tx) => {
+    const fresh = await tx.get(ref);
+    const current = fresh.data();
+    if (!current || current.status !== "ended" || !current.participantIds.includes(userId)) {
+      throw new Error("Lobby state changed.");
+    }
+
+    const existingPath = current.nftObjectPaths?.[userId];
+    if (typeof existingPath === "string") return { state: "ready" as const, path: existingPath };
+
+    const generatingAt = current.nftGeneratingAt?.[userId];
+    if (generatingAt instanceof Timestamp && generatingAt.toMillis() > Date.now() - 10 * 60 * 1000) {
+      return { state: "busy" as const };
+    }
+
+    tx.update(ref, { [`nftGeneratingAt.${userId}`]: Timestamp.now() });
+    return { state: "claimed" as const };
+  });
+
+  if (claim.state === "busy") throw new Error("Your artwork is already being generated. Please retry shortly.");
+
+  if (claim.state === "ready") {
+    const file = storage.bucket(bucketName).file(claim.path);
+    const [imageUrl] = await file.getSignedUrl({ action: "read", expires: Date.now() + 15 * 60 * 1000 });
+    return { imageUrl, uniqueCode: clues.uniqueCode };
+  }
+
+  try {
+    const art = await generateNftArt({
+      tags: clues.tags,
+      bulletPoints: clues.bulletPoints,
+      uniqueCode: clues.uniqueCode
+    } as GenerateNftArtInput);
+    const objectPath = `nfts/${lobbyId}/${userId}/${Date.now()}.png`;
+    const imageUrl = await uploadImageToStorage(art.imageUrl, objectPath);
+
+    await db.runTransaction(async (tx) => {
+      const fresh = await tx.get(ref);
+      const current = fresh.data();
+      if (!current || current.status !== "ended" || !current.participantIds.includes(userId)) {
+        throw new Error("Lobby state changed while generating artwork.");
+      }
+      if (!current.nftObjectPaths?.[userId]) {
+        tx.update(ref, {
+          [`nftObjectPaths.${userId}`]: objectPath,
+          [`nftGeneratingAt.${userId}`]: FieldValue.delete(),
+          [`nftGeneratedAt.${userId}`]: Timestamp.now()
+        });
+      }
+    });
+
+    revalidatePath(`/craft/${lobbyId}`);
+    return { imageUrl, uniqueCode: clues.uniqueCode };
+  } catch (error) {
+    await ref.update({ [`nftGeneratingAt.${userId}`]: FieldValue.delete() }).catch(() => undefined);
+    throw error;
+  }
 }
 
 export async function getPublicLobbies() {
