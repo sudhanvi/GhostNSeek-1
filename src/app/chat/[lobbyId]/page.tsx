@@ -81,7 +81,7 @@ export default function ChatPage() {
             const result = await sendMessage(idToken, lobbyId, textToSend);
             if (!result.success) {
                 setMessage(textToSend);
-                const descriptions: Record<string, string> = {
+                const descriptions: Record<NonNullable<typeof result.reason>, string> = {
                     blocked: "Your message was blocked by our content filter.",
                     invalid: "Messages must contain 1–500 characters.",
                     closed: "This chat has ended.",
@@ -90,7 +90,7 @@ export default function ChatPage() {
                 toast({
                     variant: "destructive",
                     title: result.reason === "blocked" ? "Message blocked" : "Message not sent",
-                    description: descriptions[result.reason] ?? "Please try again.",
+                    description: descriptions[result.reason],
                 });
             }
         } catch (error) {
