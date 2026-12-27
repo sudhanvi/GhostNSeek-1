@@ -16,9 +16,9 @@ const GenerateClueCardContentInputSchema = z.object({
 });
 
 const ClueSetSchema = z.object({
-    uniqueCode: z.string().describe('A unique code for the clue card, e.g., #GH-12345. It must be different for each participant.'),
-    tags: z.array(z.string()).describe('3-5 relevant one-word tags summarizing the other user\'s personality or key topics they discussed.'),
-    bulletPoints: z.array(z.string()).describe('3-5 concise, intriguing, and natural-sounding bullet points about the other user. These are clues to find them. Do NOT prefix with "They" or mention "User 1" or "User 2". Frame them as standalone observations.'),
+    uniqueCode: z.string().regex(/^#GH-\d{5}$/).describe('A unique code for the clue card, e.g., #GH-12345. It must be different for each participant.'),
+    tags: z.array(z.string().max(40)).min(3).max(5).describe('3-5 relevant one-word tags summarizing the other user\'s personality or key topics they discussed.'),
+    bulletPoints: z.array(z.string().max(180)).min(3).max(5).describe('3-5 concise, intriguing, and natural-sounding bullet points about the other user. These are clues to find them. Do NOT prefix with "They" or mention "User 1" or "User 2". Frame them as standalone observations.'),
 });
 
 export type GenerateClueCardContentOutput = z.infer<typeof GenerateClueCardContentOutputSchema>;
