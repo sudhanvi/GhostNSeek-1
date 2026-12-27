@@ -208,7 +208,7 @@ export type ClueCardData = GenerateClueCardContentOutput["participant1Clues"] & 
   isForParticipant1: boolean;
 };
 
-export async function getClueCardData(idToken: string, lobbyId: string): Promise<{ userClues: ClueCardData } | null> {
+export async function getClueCardData(idToken: string, lobbyId: string): Promise<{ p1Clues: ClueCardData; p2Clues: ClueCardData } | null> {
   const { userId, ref, data } = await requireParticipant(idToken, lobbyId);
   if (data.status !== "ended") throw new Error("End the chat before generating clues.");
   const participantIndex = data.participantIds.indexOf(userId);
@@ -234,9 +234,16 @@ export async function getClueCardData(idToken: string, lobbyId: string): Promise
     const saved = await ref.get();
     clueData = saved.data()?.clueData;
   }
-  const selected = participantClues(clueData, participantIndex);
-  if (!selected) throw new Error("Clue generation did not produce a card.");
-  return { userClues: { ...selected, isForParticipant1: participantIndex === 0 } as ClueCardData };
+  const participant1Clues = participantClues(clueData, 0);
+  const participant2Clues = participantClues(clueData, 1);
+  if (!participant1Clues || !participant2Clues) throw new Error("Clue generation did not produce both cards.");
+
+  // Both cards are part of the mutual matching experience, but this data is
+  // returned only after verifying that the caller is one of the two participants.
+  return {
+    p1Clues: { ...participant1Clues, isForParticipant1: participantIndex === 0 } as ClueCardData,
+    p2Clues: { ...participant2Clues, isForParticipant1: participantIndex === 1 } as ClueCardData
+  };
 }
 
 // Payment confirmation is deliberately not accepted from the browser. A verified payment-provider webhook
