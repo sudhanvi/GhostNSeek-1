@@ -1,225 +1,153 @@
-
 "use client";
 
-import { useRef, useState, useTransition, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { getClueCardData, ClueCardData, getAndGenerateNftArt, getLobbyData } from "@/actions/chat-actions";
-import { Button } from "@/components/ui/button";
 import { auth } from "@/lib/firebase";
+import { getAndGenerateNftArt, getClueCardData, ClueCardData } from "@/actions/chat-actions";
+import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, Sparkles, Paintbrush, Heart, Share2, Download, Library } from "lucide-react";
 import { ClueCard } from "@/components/clue/clue-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { AdPlaceholder } from "@/components/ad-placeholder";
+import { Link } from "next/link";
+import { toPng } from "html-to-image";
 import { PaymentButton } from "@/components/payment-button";
-import Link from "next/link";
-import { toPng } from 'html-to-image';
-
 
 export default function CraftClueCardPage() {
-    const params = useParams();
-    const lobbyId = params.lobbyId as string;
-    const { toast } = useToast();
-    const router = useRouter();
+  const { lobbyId } = useParams<{ lobbyId: string }>();
+  const router = useRouter();
+  const { toast } = useToast();
+  const [isLoadingClues, setIsLoadingClues] = useState(false);
+  const [isGeneratingNft, setIsGeneratingNft] = useState(false);
+  const [isSharing, setIsSharing] = useState(false);
+  const [clues, setClues] = useState<ClueCardData | null>(null);
+  const [nftImageUrl, setNftImageUrl] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
 
-    const [isLoadingClues, setIsLoadingClues] = useState(false);
-    const [isGeneratingNft, setIsGeneratingNft] = useState(false);
-    const [isSharing, setIsSharing] = useState(false);
-    
-    const [clueData, setClueData] = useState<{ p1Clues: ClueCardData, p2Clues: ClueCardData } | null>(null);
-    const [nftImageUrl, setNftImageUrl] = useState<string | null>(null);
-    
-    const [error, setError] = useState<string | null>(null);
-    const [isPending, startTransition] = useTransition();
+  const refreshNft = async () => {
+    // Private images are intentionally not exposed by the public lobby lookup.
+    // The participant can regenerate their image or obtain it from an authenticated API.
+    setNftImageUrl(null);
+  };
 
-    const theirCardRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { void refreshNft(); }, [lobbyId]);
 
-    useEffect(() => {
-        // Check lobby data on load to see if NFT already exists
-        getLobbyData(lobbyId).then(data => {
-            if (data?.nftImageUrl) {
-                setNftImageUrl(data.nftImageUrl);
-            }
-        });
-    }, [lobbyId]);
+  const handleGenerateClues = async () => {
+    if (!auth.currentUser) {
+      toast({ variant: "destructive", title: "Sign-in required", description: "Please refresh and sign in again." });
+      return;
+    }
+    setIsLoadingClues(true);
+    setError(null);
+    try {
+      const result = await getClueCardData(await auth.currentUser.getIdToken(), lobbyId);
+      setClues(result?.userClues ?? null);
+      if (!result) throw new Error("No clue card was returned.");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Unable to generate your clue card.";
+      setError(message);
+      toast({ variant: "destructive", title: "Generation failed", description: message });
+    } finally {
+      setIsLoadingClues(false);
+    }
+  };
 
-    const handleGenerateClues = async () => {
-        if (!auth.currentUser) {
-            toast({ variant: "destructive", title: "Error", description: "You must be signed in to generate clues." });
-            return;
-        }
-        setIsLoadingClues(true);
-        setError(null);
-        try {
-            const idToken = await auth.currentUser.getIdToken();
-            const data = await getClueCardData(idToken, lobbyId);
-            if (data) {
-                setClueData(data);
-                toast({ title: "Success!", description: "Your clue cards have been generated." });
-            } else {
-                throw new Error("Failed to get clue data.");
-            }
-        } catch (err) {
-            console.error(err);
-            const errorMessage = err instanceof Error ? err.message : "An unknown error occurred.";
-            setError(errorMessage);
-            toast({ variant: "destructive", title: "Generation Failed", description: errorMessage });
-        } finally {
-            setIsLoadingClues(false);
-        }
-    };
+  const handleGenerateArt = async () => {
+    if (!auth.currentUser) return;
+    setIsGeneratingNft(true);
+    setError(null);
+    try {
+      const result = await getAndGenerateNftArt(await auth.currentUser.getIdToken(), lobbyId);
+      setNftImageUrl(result.imageUrl);
+      toast({ title: "Digital Echo created", description: "Your artwork is ready." });
+      // The NFT route currently uses a public lobby projection; keep this view local until an authenticated
+      // image retrieval endpoint is added rather than redirecting to a route that would leak or fail.
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Unable to generate artwork.";
+      setError(message);
+      toast({ variant: "destructive", title: "Artwork generation failed", description: message });
+    } finally {
+      setIsGeneratingNft(false);
+    }
+  };
 
-    const handleGenerateNft = async () => {
-        if (!auth.currentUser) {
-            toast({ variant: "destructive", title: "Error", description: "You must be signed in." });
-            return;
-        }
-        setIsGeneratingNft(true);
-        setError(null);
-        try {
-            const idToken = await auth.currentUser.getIdToken();
-            const result = await getAndGenerateNftArt(idToken, lobbyId);
-            setNftImageUrl(result.imageUrl);
-            toast({ title: "Art Generated!", description: "Your unique Digital Echo is ready. You can now view it." });
-            router.push(`/nft/${lobbyId}`);
-        } catch (err) {
-             console.error(err);
-            const errorMessage = err instanceof Error ? err.message : "An unknown error occurred.";
-            setError(errorMessage);
-            toast({ variant: "destructive", title: "Generation Failed", description: errorMessage });
-        } finally {
-            setIsGeneratingNft(false);
-        }
-    };
-    
-    const handleShare = async () => {
-        if (!theirCardRef.current) {
-            toast({ variant: "destructive", title: "Error", description: "Card element not found." });
-            return;
-        }
-        setIsSharing(true);
+  const handleShare = async () => {
+    if (!cardRef.current) return;
+    setIsSharing(true);
+    try {
+      const dataUrl = await toPng(cardRef.current, { pixelRatio: 2 });
+      const response = await fetch(dataUrl);
+      const blob = await response.blob();
+      const file = new File([blob], "ghost-n-seek-clue-card.png", { type: "image/png" });
+      if (navigator.share && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ title: "Ghost N Seek clue card", text: "Can you find me?", files: [file] });
+      } else {
+        const link = document.createElement("a");
+        link.href = dataUrl;
+        link.download = "ghost-n-seek-clue-card.png";
+        link.click();
+      }
+    } catch (err) {
+      toast({ variant: "destructive", title: "Share failed", description: err instanceof Error ? err.message : "Unable to export card." });
+    } finally {
+      setIsSharing(false);
+    }
+  };
 
-        try {
-            const dataUrl = await toPng(theirCardRef.current, { quality: 1.0, pixelRatio: 2 });
-            const blob = await (await fetch(dataUrl)).blob();
-            const file = new File([blob], `ghost-n-seek-card-${lobbyId}.png`, { type: blob.type });
-
-            if (navigator.share && navigator.canShare({ files: [file] })) {
-                await navigator.share({
-                    title: 'Ghost N Seek Clue Card',
-                    text: 'Can you find me? Here are your clues!',
-                    files: [file],
-                });
-            } else {
-                const link = document.createElement('a');
-                link.href = dataUrl;
-                link.download = `ghost-n-seek-card-${lobbyId}.png`;
-                link.click();
-            }
-        } catch (err) {
-            console.error('Failed to share card:', err);
-            toast({ variant: "destructive", title: "Sharing Failed", description: "Could not share or download the card." });
-        } finally {
-            setIsSharing(false);
-        }
-    };
-
-    const userCard = clueData?.p1Clues.isForParticipant1 ? clueData.p1Clues : clueData?.p2Clues;
-    const theirCard = clueData?.p1Clues.isForParticipant1 ? clueData.p2Clues : clueData?.p1Clues;
-
-    return (
-        <div className="min-h-screen container mx-auto p-4 md:p-8">
-            <header className="text-center mb-8">
-                <h1 className="text-5xl md:text-7xl font-headline text-white drop-shadow-lg">Craft Your Connection</h1>
-                <p className="mt-2 text-lg text-white/80 max-w-2xl mx-auto">The conversation is over. Now, the search begins. Generate clues and your unique Digital Echo.</p>
-            </header>
-            
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                <div className="lg:col-span-1 space-y-6">
-                    <Card className="bg-black/30 border-purple-500/30">
-                        <CardHeader>
-                            <CardTitle className="font-headline text-2xl text-primary flex items-center gap-2"><Sparkles /> 1. Generate Clues</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <CardDescription>Analyze your chat and generate two clue cards: one for you, and one for them.</CardDescription>
-                            <Button onClick={handleGenerateClues} disabled={isLoadingClues || !!clueData} className="w-full mt-4 bg-primary text-white">
-                                {isLoadingClues && <Loader2 className="animate-spin mr-2" />}
-                                {clueData ? 'Generated!' : 'Generate Clue Cards'}
-                            </Button>
-                            {error && <p className="text-destructive text-sm mt-2">{error}</p>}
-                            {clueData && !isLoadingClues && <p className="text-green-400 text-sm mt-2">Success! Your cards are ready below.</p>}
-                        </CardContent>
-                    </Card>
-
-                    <Card className="bg-black/30 border-purple-500/30">
-                        <CardHeader>
-                            <CardTitle className="font-headline text-2xl text-primary flex items-center gap-2"><Paintbrush /> 2. Mint Your Digital Echo</CardTitle>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                           {!nftImageUrl ? (
-                                <>
-                                <CardDescription>Generate a unique, AI-powered piece of art based on your conversation—this is your claim ticket in the Hall of Echoes.</CardDescription>
-                                <PaymentButton
-                                    context="nft"
-                                    className="w-full"
-                                    onPaymentSuccess={handleGenerateNft}
-                                    disabled={isGeneratingNft || !clueData}
-                                />
-                                {isGeneratingNft && <div className="flex items-center justify-center text-sm text-muted-foreground"><Loader2 className="animate-spin mr-2" /> Generating...</div>}
-                                {!clueData && <p className="text-xs text-muted-foreground mt-1">You must generate clue cards first.</p>}
-                                </>
-                           ) : (
-                                <>
-                                <CardDescription>Your art has been generated! View it in its full glory.</CardDescription>
-                                 <Link href={`/nft/${lobbyId}`} className="w-full">
-                                    <Button variant="outline" className="w-full">View Your Digital Echo</Button>
-                                 </Link>
-                                </>
-                           )}
-                        </CardContent>
-                    </Card>
-
-                    <Card className="bg-black/30 border-purple-500/30">
-                        <CardHeader>
-                            <CardTitle className="font-headline text-2xl text-primary flex items-center gap-2"><Heart /> 3. Support the Creator</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                             <CardDescription>If you enjoy this app, consider buying me a coffee. It helps keep the servers running.</CardDescription>
-                            <PaymentButton context="support" className="w-full mt-4" />
-                        </CardContent>
-                    </Card>
-
-                    <AdPlaceholder width={300} height={250} className="mx-auto" />
-                </div>
-
-                <div className="lg:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-8">
-                    <div>
-                        <h2 className="text-2xl font-headline text-center mb-4 text-white">Their Card <span className="text-base font-body text-white/70">(Post this to be found!)</span></h2>
-                        <ClueCard {...theirCard} isPlaceholder={!theirCard} ref={theirCardRef} />
-                         {theirCard && (
-                            <Button onClick={handleShare} disabled={isSharing} className="w-full mt-4 bg-gradient-to-r from-primary to-secondary text-white">
-                                {isSharing ? <Loader2 className="animate-spin mr-2" /> : (navigator.share ? <Share2 /> : <Download />)}
-                                {isSharing ? 'Preparing...' : (navigator.share ? 'Share Card' : 'Download Card')}
-                            </Button>
-                         )}
-                    </div>
-                     <div>
-                        <h2 className="text-2xl font-headline text-center mb-4 text-white">Your Card <span className="text-base font-body text-white/70">(Use this to find them!)</span></h2>
-                        <ClueCard {...userCard} isPlaceholder={!userCard} />
-                    </div>
-                </div>
-            </div>
-            <div className="text-center mt-12 flex items-center justify-center gap-4">
-                 <Link href="/">
-                    <Button variant="ghost" className="text-white/70 hover:text-white">Find Another Ghost</Button>
-                </Link>
-                <Link href="/hall">
-                    <Button variant="outline" className="text-white/90 hover:text-white bg-black/20">
-                        <Library className="mr-2"/>
-                        Go to the Hall of Echoes
-                    </Button>
-                </Link>
-            </div>
-        </div>
-    );
+  return (
+    <main className="min-h-screen container mx-auto p-4 md:p-8">
+      <header className="text-center mb-8">
+        <h1 className="text-5xl md:text-7xl font-headline text-white drop-shadow-lg">Craft Your Connection</h1>
+        <p className="mt-2 text-lg text-white/80 max-w-2xl mx-auto">Your conversation is over. Here is the clue card generated for you.</p>
+      </header>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <section className="space-y-6">
+          <Card className="bg-black/30 border-purple-500/30">
+            <CardHeader><CardTitle className="font-headline text-2xl text-primary flex items-center gap-2"><Sparkles /> Your clue card</CardTitle></CardHeader>
+            <CardContent>
+              <CardDescription>Only your own clue card is returned to this browser session.</CardDescription>
+              <Button onClick={handleGenerateClues} disabled={isLoadingClues || !!clues} className="w-full mt-4">
+                {isLoadingClues && <Loader2 className="animate-spin mr-2" />}
+                {clues ? "Generated" : "Generate My Clue Card"}
+              </Button>
+            </CardContent>
+          </Card>
+          <Card className="bg-black/30 border-purple-500/30">
+            <CardHeader><CardTitle className="font-headline text-2xl text-primary flex items-center gap-2"><Paintbrush /> Digital Echo</CardTitle></CardHeader>
+            <CardContent className="space-y-3">
+              <CardDescription>Generate artwork based on the clues in your own card. Payment verification is not yet enabled, so this feature is currently not paywalled.</CardDescription>
+              <Button onClick={handleGenerateArt} disabled={!clues || isGeneratingNft} className="w-full">
+                {isGeneratingNft && <Loader2 className="mr-2 animate-spin" />}
+                Generate artwork
+              </Button>
+              {nftImageUrl && <img src={nftImageUrl} alt="Your private Digital Echo" className="w-full rounded-lg" />}
+            </CardContent>
+          </Card>
+          <Card className="bg-black/30 border-purple-500/30">
+            <CardHeader><CardTitle className="font-headline text-2xl text-primary flex items-center gap-2"><Heart /> Support the creator</CardTitle></CardHeader>
+            <CardContent>
+              <CardDescription>Support links are optional contributions and do not unlock paid features.</CardDescription>
+              <PaymentButton context="support" className="w-full mt-4" />
+            </CardContent>
+          </Card>
+          <AdPlaceholder width={300} height={250} className="mx-auto" />
+        </section>
+        <section className="lg:col-span-2 flex flex-col items-center">
+          <h2 className="text-2xl font-headline text-center mb-4 text-white">Your clue card</h2>
+          <ClueCard {...(clues ?? undefined)} isPlaceholder={!clues} ref={cardRef} />
+          {clues && <Button onClick={handleShare} disabled={isSharing} className="w-full max-w-md mt-4">
+            {isSharing ? <Loader2 className="animate-spin mr-2" /> : (typeof navigator !== "undefined" && "share" in navigator ? <Share2 className="mr-2" /> : <Download className="mr-2" />)}
+            {isSharing ? "Preparing..." : "Share / Download card"}
+          </Button>}
+          {error && <p role="alert" className="text-destructive mt-4">{error}</p>}
+        </section>
+      </div>
+      <nav className="text-center mt-12 flex items-center justify-center gap-4">
+        <Link href="/"><Button variant="ghost">Find another ghost</Button></Link>
+        <Link href="/hall"><Button variant="outline"><Library className="mr-2" />Hall of Echoes</Button></Link>
+      </nav>
+    </main>
+  );
 }
