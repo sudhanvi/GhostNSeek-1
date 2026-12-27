@@ -7,7 +7,6 @@ import { moderateMessage } from "@/ai/flows/moderate-message";
 
 const CHAT_MS = 3 * 60 * 1000;
 const MAX_MESSAGE_LENGTH = 500;
-const MAX_EXTENSIONS = 3;
 const MAX_MESSAGES_PER_MINUTE = 12;
 const LOBBY_ID_PATTERN = /^[A-Za-z0-9]{20}$/;
 
@@ -60,6 +59,12 @@ export async function findOrCreateLobby(idToken: string): Promise<{ lobbyId: str
   const userId = await getUserIdFromToken(idToken);
   const lobbies = db.collection("lobbies");
   const lobbyId = await db.runTransaction(async (tx) => {
+    // Reuse a live lobby for this user so refreshes or duplicate clicks do not
+    // create parallel waiting rooms or strand an active session.
+    const mine = await tx.get(lobbies.where("participantIds", "array-contains", userId).limit(10));
+    const existing = mine.docs.find((doc) => ["waiting", "active"].includes(doc.data().status));
+    if (existing) return existing.id;
+
     const waiting = await tx.get(
       lobbies.where("status", "==", "waiting").where("participantCount", "==", 1).limit(20)
     );
@@ -173,12 +178,11 @@ export async function getClueCardData(idToken: string, lobbyId: string): Promise
 // Payment confirmation is deliberately not accepted from the browser. A verified payment-provider webhook
 // and idempotent entitlement record must be added before paid extensions are enabled.
 export async function extendChat(idToken: string, lobbyId: string) {
-  const { userId, ref } = await requireParticipant(idToken, lobbyId);
-  // This action is intentionally disabled until a payment-provider webhook
-  // verifies a transaction and creates an idempotent entitlement for this user.
-  // Never accept payment confirmation from the browser or a QR-dialog callback.
-  void userId;
-  void ref;
+  // Authenticate the caller even though the feature is disabled. This prevents
+  // an unauthenticated endpoint from becoming a future bypass if the UI changes.
+  await requireParticipant(idToken, lobbyId);
+  // A verified provider webhook and an idempotent entitlement check are required
+  // before an extension can be granted.
   return { success: false, message: "Payment verification is not configured." };
 }
 
