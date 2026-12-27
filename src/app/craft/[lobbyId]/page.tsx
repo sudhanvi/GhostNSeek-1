@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useRef, useState } from "react";
+import { useParams } from "next/navigation";
 import { auth } from "@/lib/firebase";
 import { getAndGenerateNftArt, getClueCardData, ClueCardData } from "@/actions/chat-actions";
+import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, Sparkles, Paintbrush, Heart, Share2, Download, Library } from "lucide-react";
@@ -16,7 +17,6 @@ import { PaymentButton } from "@/components/payment-button";
 
 export default function CraftClueCardPage() {
   const { lobbyId } = useParams<{ lobbyId: string }>();
-  const router = useRouter();
   const { toast } = useToast();
   const [isLoadingClues, setIsLoadingClues] = useState(false);
   const [isGeneratingNft, setIsGeneratingNft] = useState(false);
@@ -25,14 +25,6 @@ export default function CraftClueCardPage() {
   const [nftImageUrl, setNftImageUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
-
-  const refreshNft = async () => {
-    // Private images are intentionally not exposed by the public lobby lookup.
-    // The participant can regenerate their image or obtain it from an authenticated API.
-    setNftImageUrl(null);
-  };
-
-  useEffect(() => { void refreshNft(); }, [lobbyId]);
 
   const handleGenerateClues = async () => {
     if (!auth.currentUser) {
@@ -122,7 +114,7 @@ export default function CraftClueCardPage() {
                 {isGeneratingNft && <Loader2 className="mr-2 animate-spin" />}
                 Generate artwork
               </Button>
-              {nftImageUrl && <img src={nftImageUrl} alt="Your private Digital Echo" className="w-full rounded-lg" />}
+              {nftImageUrl && <Image src={nftImageUrl} alt="Your private Digital Echo" width={1024} height={1024} unoptimized className="w-full rounded-lg" />}
             </CardContent>
           </Card>
           <Card className="bg-black/30 border-purple-500/30">
