@@ -21,7 +21,7 @@ export default function CraftClueCardPage() {
   const [isLoadingClues, setIsLoadingClues] = useState(false);
   const [isGeneratingNft, setIsGeneratingNft] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
-  const [clues, setClues] = useState<ClueCardData | null>(null);
+  const [clueData, setClueData] = useState<{ p1Clues: ClueCardData; p2Clues: ClueCardData } | null>(null);
   const [nftImageUrl, setNftImageUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -35,7 +35,7 @@ export default function CraftClueCardPage() {
     setError(null);
     try {
       const result = await getClueCardData(await auth.currentUser.getIdToken(), lobbyId);
-      setClues(result?.userClues ?? null);
+      setClueData(result);
       if (!result) throw new Error("No clue card was returned.");
     } catch (err) {
       const message = err instanceof Error ? err.message : "Unable to generate your clue card.";
@@ -65,8 +65,15 @@ export default function CraftClueCardPage() {
     }
   };
 
+  const userCard = clueData
+    ? (clueData.p1Clues.isForParticipant1 ? clueData.p1Clues : clueData.p2Clues)
+    : null;
+  const shareableCard = clueData
+    ? (clueData.p1Clues.isForParticipant1 ? clueData.p2Clues : clueData.p1Clues)
+    : null;
+
   const handleShare = async () => {
-    if (!cardRef.current) return;
+    if (!cardRef.current || !shareableCard) return;
     setIsSharing(true);
     try {
       const dataUrl = await toPng(cardRef.current, { pixelRatio: 2 });
@@ -99,10 +106,10 @@ export default function CraftClueCardPage() {
           <Card className="bg-black/30 border-purple-500/30">
             <CardHeader><CardTitle className="font-headline text-2xl text-primary flex items-center gap-2"><Sparkles /> Your clue card</CardTitle></CardHeader>
             <CardContent>
-              <CardDescription>Only your own clue card is returned to this browser session.</CardDescription>
-              <Button onClick={handleGenerateClues} disabled={isLoadingClues || !!clues} className="w-full mt-4">
+              <CardDescription>Only the two matched participants can retrieve these cards. One helps you find your partner; the other is the card you share so they can find you.</CardDescription>
+              <Button onClick={handleGenerateClues} disabled={isLoadingClues || !!clueData} className="w-full mt-4">
                 {isLoadingClues && <Loader2 className="animate-spin mr-2" />}
-                {clues ? "Generated" : "Generate My Clue Card"}
+                {clueData ? "Generated" : "Generate My Clue Cards"}
               </Button>
             </CardContent>
           </Card>
@@ -110,7 +117,7 @@ export default function CraftClueCardPage() {
             <CardHeader><CardTitle className="font-headline text-2xl text-primary flex items-center gap-2"><Paintbrush /> Digital Echo</CardTitle></CardHeader>
             <CardContent className="space-y-3">
               <CardDescription>Generate artwork based on the clues in your own card. Payment verification is not yet enabled, so this feature is currently not paywalled.</CardDescription>
-              <Button onClick={handleGenerateArt} disabled={!clues || isGeneratingNft} className="w-full">
+              <Button onClick={handleGenerateArt} disabled={!clueData || isGeneratingNft} className="w-full">
                 {isGeneratingNft && <Loader2 className="mr-2 animate-spin" />}
                 Generate artwork
               </Button>
@@ -127,12 +134,22 @@ export default function CraftClueCardPage() {
           <AdPlaceholder width={300} height={250} className="mx-auto" />
         </section>
         <section className="lg:col-span-2 flex flex-col items-center">
-          <h2 className="text-2xl font-headline text-center mb-4 text-white">Your clue card</h2>
-          <ClueCard {...(clues ?? undefined)} isPlaceholder={!clues} ref={cardRef} />
-          {clues && <Button onClick={handleShare} disabled={isSharing} className="w-full max-w-md mt-4">
-            {isSharing ? <Loader2 className="animate-spin mr-2" /> : (typeof navigator !== "undefined" && "share" in navigator ? <Share2 className="mr-2" /> : <Download className="mr-2" />)}
-            {isSharing ? "Preparing..." : "Share / Download card"}
-          </Button>}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full">
+            <div className="flex flex-col items-center">
+              <h2 className="text-xl font-headline text-center mb-1 text-white">Your card</h2>
+              <p className="text-sm text-white/70 text-center mb-3">Use these clues to find your partner.</p>
+              <ClueCard {...(userCard ?? undefined)} isPlaceholder={!userCard} />
+            </div>
+            <div className="flex flex-col items-center">
+              <h2 className="text-xl font-headline text-center mb-1 text-white">Their card about you</h2>
+              <p className="text-sm text-white/70 text-center mb-3">Share this card so your partner can find you.</p>
+              <ClueCard {...(shareableCard ?? undefined)} isPlaceholder={!shareableCard} ref={cardRef} />
+              {shareableCard && <Button onClick={handleShare} disabled={isSharing} className="w-full max-w-md mt-4">
+                {isSharing ? <Loader2 className="animate-spin mr-2" /> : (typeof navigator !== "undefined" && "share" in navigator ? <Share2 className="mr-2" /> : <Download className="mr-2" />)}
+                {isSharing ? "Preparing..." : "Share / Download your card"}
+              </Button>}
+            </div>
+          </div>
           {error && <p role="alert" className="text-destructive mt-4">{error}</p>}
         </section>
       </div>
